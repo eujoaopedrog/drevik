@@ -16,10 +16,8 @@ const VERTEX = /* glsl */ `
     uniform float uProgress;
     uniform float uIntro;
     uniform float uTime;
-    uniform float uScale;
-    uniform float uDkScale;
-    uniform float uDkY;
-    uniform float uCenterY;
+    // Caixa de cada forma na tela (centro x, centro y, tamanho): 0 é o DK, 1 a 4 as estampas
+    uniform vec3 uBox[5];
     uniform float uSize;
     uniform float uGoldMix;
     uniform float uOpacity;
@@ -30,20 +28,18 @@ const VERTEX = /* glsl */ `
     varying vec3 vColor;
     varying float vAlpha;
 
-    vec3 shape(int i) {
-        if (i <= 0) return vec3(position.x * uDkScale, position.y * uDkScale + uDkY, position.z);
-        if (i == 1) return aDoor * vec3(uScale, uScale, 1.0);
-        if (i == 2) return aPath * vec3(uScale, uScale, 1.0);
-        if (i == 3) return aMirror * vec3(uScale, uScale, 1.0);
-        if (i == 4) return aRuins * vec3(uScale, uScale, 1.0);
-        return aDust;
+    vec3 fit(vec3 p, vec3 box) {
+        return vec3(p.xy * box.z + box.xy, p.z);
     }
 
+    // Cada forma ocupa a caixa que o CSS reservou para ela; a poeira cobre a tela toda
     vec3 centered(int i) {
-        // O DK e a poeira usam o centro da tela; estampas sobem para dar lugar ao texto
-        vec3 p = shape(i);
-        if (i >= 1 && i <= 4) p.y += uCenterY;
-        return p;
+        if (i <= 0) return fit(position, uBox[0]);
+        if (i == 1) return fit(aDoor, uBox[1]);
+        if (i == 2) return fit(aPath, uBox[2]);
+        if (i == 3) return fit(aMirror, uBox[3]);
+        if (i == 4) return fit(aRuins, uBox[4]);
+        return aDust;
     }
 
     void main() {
@@ -125,7 +121,7 @@ const sampleShapes = (count) => {
     });
 };
 
-export const createInkJourney = async (canvas, { count }) => {
+export const createInkJourney = async (canvas, { count, slots = [] }) => {
     const [dkPoints, doorPoints, pathPoints, mirrorPoints, ruinsPoints] = await sampleShapes(count);
 
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance' });
@@ -160,10 +156,7 @@ export const createInkJourney = async (canvas, { count }) => {
         uProgress: { value: 0 },
         uIntro: { value: 0 },
         uTime: { value: 0 },
-        uScale: { value: 1 },
-        uDkScale: { value: 1 },
-        uDkY: { value: 0 },
-        uCenterY: { value: 0 },
+        uBox: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector3(0, 0, 1)) },
         uSize: { value: 2 },
         uGoldMix: { value: 0 },
         uOpacity: { value: 1 },
@@ -207,14 +200,23 @@ export const createInkJourney = async (canvas, { count }) => {
         camera.updateProjectionMatrix();
 
         const unitsPerPx = worldHeight() / height;
-        // Área livre para a estampa acima do verbo gigante
-        const printPx = isNarrow ? Math.min(height * 0.42, width * 0.98) : height * 0.7;
-        uniforms.uScale.value = printPx * unitsPerPx;
-        uniforms.uCenterY.value = (isNarrow ? height * 0.17 : height * 0.1) * unitsPerPx;
-        uniforms.uDkScale.value = Math.min(width * (isNarrow ? 0.84 : 0.5), height * 0.92) * unitsPerPx;
-        uniforms.uDkY.value = (isNarrow ? height * 0.2 : height * 0.13) * unitsPerPx;
+        // Cada caixa é medida em relação à seção que a contém, que ocupa a tela quando a forma aparece
+        slots.forEach(({ slot, frame, aspect }, i) => {
+            const box = uniforms.uBox.value[i];
+            const r = slot.getBoundingClientRect();
+            const f = frame.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            box.set(
+                (r.left - f.left + r.width / 2 - width / 2) * unitsPerPx,
+                (height / 2 - (r.top - f.top + r.height / 2)) * unitsPerPx,
+                // O DK é normalizado pela largura da imagem; as estampas, pela altura da área
+                (aspect === 'width' ? r.width : r.height) * unitsPerPx
+            );
+        });
         // Mesmo volume de tinta por área, em qualquer tela
-        uniforms.uSize.value = (isNarrow ? 1.05 : 1.15) * dpr * sizeBoost;
+        // Telas enormes espalham os mesmos grãos por mais área: cada grão cresce na mesma medida
+        const areaBoost = Math.min(Math.max(Math.sqrt((width * height) / (1440 * 900)), 1), 1.8);
+        uniforms.uSize.value = (isNarrow ? 1.05 : 1.15) * dpr * sizeBoost * areaBoost;
     };
 
     const onPointer = (event) => {
@@ -230,6 +232,11 @@ export const createInkJourney = async (canvas, { count }) => {
 
     window.addEventListener('pointermove', onPointer, { passive: true });
     window.addEventListener('resize', resize);
+    // Fontes carregando, rotação ou texto mudando de tamanho também mexem nas caixas
+    if ('ResizeObserver' in window) {
+        const observer = new ResizeObserver(() => resize());
+        slots.forEach(({ slot }) => observer.observe(slot));
+    }
     resize();
 
     let active = true;

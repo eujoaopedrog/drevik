@@ -111,7 +111,7 @@ const SHAPES = [
 
 export const sampleAllShapes = async (baseUrl, count) => {
     const bitmaps = await Promise.all(SHAPES.map(async ({ name }) => {
-        const response = await fetch(new URL(`img/ink/${name}.webp`, baseUrl));
+        const response = await fetch(new URL(`img/ink/${name}.webp?v=2`, baseUrl));
         return createImageBitmap(await response.blob());
     }));
     return SHAPES.map((shape, index) => samplePoints(bitmaps[index], count, shape));

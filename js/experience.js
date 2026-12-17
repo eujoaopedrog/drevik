@@ -62,7 +62,9 @@ const settleHash = () => {
     if (!target) return;
     ScrollTrigger.refresh();
     lenis?.resize();
-    const top = target.getBoundingClientRect().top + window.scrollY;
+    // Respeita a folga para o título não parar embaixo do cabeçalho fixo
+    const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+    const top = target.getBoundingClientRect().top + window.scrollY - margin;
     window.scrollTo({ top, behavior: 'instant' });
     lenis?.scrollTo(top, { immediate: true, force: true });
 };
@@ -113,11 +115,22 @@ const startJourney = async () => {
     const { createInkJourney } = await import('./ink-journey.js');
     const coarse = (navigator.hardwareConcurrency || 4) <= 4;
     const lowMemory = (navigator.deviceMemory || 8) <= 2;
-    const count = isDesktop ? (coarse ? 140000 : 260000) : (lowMemory ? 45000 : 90000);
+    // Celular deitado tem tela larga, mas continua sendo celular: conta pelo aparelho, não pela janela
+    const phone = window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+    const count = isDesktop && !phone ? (coarse ? 140000 : 260000) : (lowMemory ? 45000 : 90000);
 
     let journey;
     try {
-        journey = await createInkJourney(canvas, { count });
+        // O DK se encaixa na caixa da entrada; cada estampa, na caixa do seu capítulo
+        const slots = [
+            { slot: document.querySelector('#hero-slot'), frame: document.querySelector('.hero'), aspect: 'width' },
+            ...chapters.map(chapter => ({
+                slot: chapter.querySelector('.art-slot'),
+                frame: chapter.querySelector('.chapter-pin'),
+                aspect: 'height'
+            }))
+        ].filter(item => item.slot && item.frame);
+        journey = await createInkJourney(canvas, { count, slots });
     } catch {
         // Sem WebGL: cada capítulo mantém a estampa como imagem
         return;
@@ -141,9 +154,8 @@ const startJourney = async () => {
 
     gsap.ticker.add((time, delta) => journey.tick(time, delta / 1000));
 
-    gsap.to(uniforms.uIntro, { value: 1, duration: 2.1, ease: 'power3.out', delay: 0.05 });
-    revealLines(document.querySelector('.hero-title'), { delay: 0.5 });
-    gsap.from('.hero-meta > *', { autoAlpha: 0, y: 14, duration: 0.9, delay: 1, stagger: 0.08, ease: 'power3.out' });
+    // O site abre já montado: o DK aparece formado, sem animação de entrada
+    uniforms.uIntro.value = 1;
 
     // Cada capítulo que entra arrasta os grãos para a próxima estampa
     chapters.forEach((chapter, index) => {
@@ -253,8 +265,10 @@ const startHomeSections = () => {
     startJourneyNav();
     if (reducedMotion) return;
 
+    // O trilho só vira rolagem horizontal presa em telas largas e altas;
+    // no celular, em pé ou deitado, ele é arrastado com o dedo. Girar o aparelho troca o modo.
     const track = document.querySelector('.rail-track');
-    if (track && isDesktop) {
+    if (track) gsap.matchMedia().add('(min-width: 769px) and (min-height: 541px)', () => {
         const distance = () => track.scrollWidth - window.innerWidth;
         gsap.to(track, {
             x: () => -distance(),
@@ -271,7 +285,7 @@ const startHomeSections = () => {
                 }
             }
         });
-    }
+    });
 
     // Manifesto: palavra por palavra, no ritmo da rolagem
     const manifesto = document.querySelector('.manifesto-title');
@@ -297,14 +311,39 @@ const startHomeSections = () => {
 };
 
 // =========================================
+// TIPOGRAFIA ELÁSTICA: os títulos gigantes inclinam na velocidade da rolagem
+// =========================================
+const startElasticType = () => {
+    if (reducedMotion) return;
+    const targets = gsap.utils.toArray('.chapter-verb, .rail-title, .manifesto-title, .footer-wordmark, .shop-title, .help-title');
+    if (!targets.length) return;
+    gsap.set(targets, { transformOrigin: 'left center' });
+    const setSkew = gsap.quickSetter(targets, 'skewX', 'deg');
+    const proxy = { skew: 0 };
+    ScrollTrigger.create({
+        start: 0,
+        end: 'max',
+        onUpdate: (self) => {
+            const skew = gsap.utils.clamp(-7, 7, self.getVelocity() / -320);
+            if (Math.abs(skew) <= Math.abs(proxy.skew)) return;
+            proxy.skew = skew;
+            gsap.to(proxy, {
+                skew: 0,
+                duration: 0.9,
+                ease: 'power3.out',
+                overwrite: true,
+                onUpdate: () => setSkew(proxy.skew)
+            });
+        }
+    });
+};
+
+// =========================================
 // COLEÇÃO: ENTRADA DA GRADE
 // =========================================
 const startShop = () => {
     const grid = document.querySelector('#shop-grid');
     if (!grid || reducedMotion) return;
-
-    revealLines(document.querySelector('.shop-title'));
-    gsap.from('#shop-grid .product-card', { y: 50, autoAlpha: 0, duration: 1, ease: 'expo.out', stagger: 0.07, delay: 0.2 });
 
     // O script.js redesenha a grade ao filtrar: os cards novos entram em sequência
     new MutationObserver(() => {
@@ -318,8 +357,6 @@ const startShop = () => {
 const startProduct = async () => {
     const product = window.DREVIK_PRODUCT;
     if (!product) return;
-
-    revealLines(document.querySelector('.product-name'));
 
     const viewport = document.querySelector('.embla');
     if (viewport) {
@@ -382,6 +419,7 @@ if (page === 'home') {
     startJourney();
 }
 if (page === 'shop') startShop();
+startElasticType();
 if (page === 'product') startProduct();
 
 window.addEventListener('load', () => {
