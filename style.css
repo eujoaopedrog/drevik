@@ -20,7 +20,7 @@
     --font-script: 'Pinyon Script', 'Snell Roundhand', cursive;
 
     --gutter: clamp(1rem, 2.4vw, 2.25rem);
-    --header-height: 68px;
+    --header-height: 4.25rem;
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -29,7 +29,8 @@
     --fg: var(--preto);
 }
 
-/* Troca de página: a foto da peça viaja do card até o produto */
+/* Troca de página: a foto da peça viaja do card até o produto,
+   e a página nova sobe por cima da antiga como uma cortina */
 @view-transition {
     navigation: auto;
 }
@@ -37,6 +38,30 @@
 ::view-transition-group(*) {
     animation-duration: 0.6s;
     animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(root) {
+    animation: 0.5s var(--ease-out) both pagina-sai;
+}
+
+::view-transition-new(root) {
+    animation: 0.75s var(--ease-out) both pagina-entra;
+}
+
+@keyframes pagina-sai {
+    to {
+        opacity: 0.4;
+        transform: translateY(-4vh) scale(0.985);
+    }
+}
+
+@keyframes pagina-entra {
+    from {
+        clip-path: inset(100% 0 0 0);
+    }
+    to {
+        clip-path: inset(0 0 0 0);
+    }
 }
 
 *,
@@ -47,7 +72,10 @@
     box-sizing: border-box;
 }
 
+/* Tipografia fluida: o texto cresce junto com telas grandes e nunca
+   fica abaixo do tamanho que a pessoa escolheu no aparelho */
 html {
+    font-size: clamp(100%, 0.4vw + 0.7rem, 140%);
     scroll-padding-top: var(--header-height);
     -webkit-text-size-adjust: 100%;
     background: var(--bg);
@@ -172,13 +200,34 @@ button {
     text-transform: uppercase;
     color: var(--fg);
     border: 1px solid currentColor;
-    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, transform 0.2s var(--ease-out);
 }
 
-.btn:hover {
-    background: var(--fg);
-    color: var(--bg);
-    border-color: var(--fg);
+/* Efeitos de passar o mouse só onde existe mouse: no toque eles grudavam */
+@media (hover: hover) {
+    .btn:hover {
+        background: var(--fg);
+        color: var(--bg);
+        border-color: var(--fg);
+    }
+
+    .btn-primary:hover {
+        background: var(--luz);
+        color: var(--preto);
+        border-color: var(--luz);
+    }
+
+    .btn:hover .btn-arrow {
+        transform: translateX(5px);
+    }
+
+    .vira:hover .vira-face {
+        transform: scale(1.025);
+    }
+}
+
+.btn:active {
+    transform: scale(0.98);
 }
 
 .btn:disabled {
@@ -192,22 +241,12 @@ button {
     border-color: var(--fg);
 }
 
-.btn-primary:hover {
-    background: var(--luz);
-    color: var(--preto);
-    border-color: var(--luz);
-}
-
 .btn-block {
     width: 100%;
 }
 
 .btn-arrow {
     transition: transform 0.35s var(--ease-out);
-}
-
-.btn:hover .btn-arrow {
-    transform: translateX(5px);
 }
 
 /* =========================================
@@ -235,7 +274,7 @@ button {
 
 .logo-mark {
     display: block;
-    width: 62px;
+    width: 3.875rem;
     aspect-ratio: 136 / 76;
     background: currentColor;
     -webkit-mask: url("img/dk.svg") center / contain no-repeat;
@@ -283,6 +322,8 @@ button {
 
 .nav-btn-menu {
     display: none;
+    min-width: 44px;
+    justify-content: center;
 }
 
 /* =========================================
@@ -304,20 +345,41 @@ main,
 
 .hero {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 1rem;
     min-height: 100svh;
     padding: var(--header-height) var(--gutter) var(--gutter);
 }
 
+/* Caixas de arte: o CSS decide onde a arte fica em cada tela,
+   e as partículas se encaixam exatamente nessas caixas */
+.hero-stage,
+.chapter-stage {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    container-type: size;
+}
+
+/* Proporção da imagem do monograma (1500 × 760) */
+.hero-stage .art-slot {
+    width: min(100cqw, 100cqh * 1.97, 50vw);
+    aspect-ratio: 1500 / 760;
+}
+
+/* Proporção da área de cada estampa (largura = 0,847 da altura) */
+.chapter-stage .art-slot {
+    width: min(100cqw, 100cqh * 0.847);
+    aspect-ratio: 0.847;
+}
+
 /* Sem WebGL, o monograma aparece como vetor */
 .hero-fallback {
-    position: absolute;
-    left: 50%;
-    top: 42%;
-    width: min(56vw, 760px);
-    translate: -50% -50%;
+    width: 100%;
+    height: 100%;
+    -webkit-mask-size: 88% auto;
+    mask-size: 88% auto;
 }
 
 .gl-on .hero-fallback {
@@ -390,14 +452,18 @@ main,
     overflow: hidden;
 }
 
-.chapter-art {
+.chapter-stage {
     position: absolute;
-    left: 50%;
-    top: 40%;
-    height: 66svh;
-    max-width: 90vw;
+    top: calc(var(--header-height) + 1rem);
+    bottom: calc(13.2vw * 0.86 + 1.5svh + 1rem);
+    left: calc(min(21vw, 20rem) + var(--gutter) * 2);
+    right: calc(min(21vw, 20rem) + var(--gutter) * 2);
+}
+
+.chapter-art {
+    width: 100%;
+    height: 100%;
     object-fit: contain;
-    translate: -50% -50%;
 }
 
 .tone-light .chapter-art {
@@ -416,7 +482,7 @@ main,
 .chapter-side {
     position: absolute;
     top: calc(var(--header-height) + 5svh);
-    width: min(21vw, 320px);
+    width: min(21vw, 20rem);
 }
 
 .chapter-side-left {
@@ -604,7 +670,7 @@ main,
     flex-direction: column;
     justify-content: flex-end;
     gap: 1.25rem;
-    width: min(38vw, 560px);
+    width: 38vw;
 }
 
 .rail-title {
@@ -629,7 +695,7 @@ main,
 .rail-end {
     display: flex;
     align-items: flex-end;
-    width: min(32vw, 460px);
+    width: min(32vw, 29rem);
     padding-left: 1.5rem;
     font-size: clamp(2.2rem, 5vw, 5rem);
     text-decoration: none;
@@ -817,10 +883,6 @@ main,
     clip-path: inset(0);
 }
 
-.vira:hover .vira-face {
-    transform: scale(1.025);
-}
-
 .vira-hit {
     position: absolute;
     inset: 0;
@@ -835,7 +897,7 @@ main,
     background: var(--preto);
     color: var(--osso);
     font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     letter-spacing: 0.04em;
     text-transform: uppercase;
 }
@@ -927,6 +989,10 @@ main,
 }
 
 .card-info h3 a {
+    display: block;
+    /* Área de toque maior que o texto, sem mudar o desenho */
+    padding-block: 0.65rem;
+    margin-block: -0.65rem;
     text-decoration: none;
 }
 
@@ -1259,6 +1325,75 @@ main,
     text-underline-offset: 3px;
 }
 
+.share-btn {
+    align-self: flex-start;
+    min-height: 44px;
+    font-size: 0.95rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Página de dúvidas */
+.help-page {
+    padding: calc(var(--header-height) + 1.5rem) var(--gutter) clamp(3rem, 6vw, 6rem);
+}
+
+.help-title {
+    margin-bottom: clamp(2rem, 5vw, 5rem);
+    font-size: clamp(3.5rem, 11vw, 12rem);
+}
+
+.help-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 1rem clamp(1.5rem, 3vw, 3rem);
+    padding: clamp(1.5rem, 3vw, 3rem) 0;
+    border-top: 1px solid var(--fg);
+    scroll-margin-top: var(--header-height);
+}
+
+.help-text {
+    max-width: 42rem;
+    font-size: 1.05rem;
+}
+
+.help-text p + p,
+.help-text p + h3 {
+    margin-top: 1rem;
+}
+
+.help-text h3 {
+    margin-bottom: 0.25rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.help-text a {
+    text-underline-offset: 3px;
+}
+
+.help-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: clamp(1.5rem, 3vw, 3rem);
+    border-top: 1px solid var(--fg);
+}
+
+.help-cta-title {
+    font-size: clamp(1.4rem, 2.6vw, 2.5rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+}
+
+@media (max-width: 768px) {
+    .help-item {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* Guia de medidas */
 .sr-only {
     position: absolute;
@@ -1535,7 +1670,7 @@ main,
 }
 
 .embla-slide {
-    flex: 0 0 min(42vw, 620px);
+    flex: 0 0 min(42vw, 39rem);
     background: #d9d6ce;
 }
 
@@ -1801,6 +1936,41 @@ main,
     height: 100%;
     background: var(--luz);
     transition: width 0.5s var(--ease-out);
+}
+
+.cep-field {
+    margin-top: 1rem;
+}
+
+.cep-input {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    border: 0;
+    border-bottom: 1px solid var(--fg);
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    outline: 0;
+}
+
+.cep-input:focus {
+    border-bottom-color: var(--luz);
+}
+
+.cep-input::placeholder {
+    color: rgba(236, 232, 223, 0.4);
+}
+
+.cep-result {
+    margin-top: 0.4rem;
+    font-size: 0.875rem;
+}
+
+.cep-result:empty {
+    display: none;
 }
 
 .cart-subtotal {
@@ -2105,11 +2275,11 @@ main,
    ========================================= */
 @media (max-width: 768px) {
     :root {
-        --header-height: 56px;
+        --header-height: 3.5rem;
     }
 
     .logo-mark {
-        width: 54px;
+        width: 3.375rem;
     }
 
     .hero-copy {
@@ -2131,8 +2301,8 @@ main,
         order: -1;
     }
 
-    .hero-fallback {
-        width: 84vw;
+    .hero-stage .art-slot {
+        width: min(100cqw, 100cqh * 1.97);
     }
 
     /* CAPÍTULOS: estampa no alto, texto empilhado embaixo */
@@ -2147,9 +2317,13 @@ main,
         padding: 0 var(--gutter) 1rem;
     }
 
-    .chapter-art {
-        top: 30%;
-        height: 44svh;
+    /* A estampa ocupa todo o espaço que o texto deixa livre */
+    .chapter-stage {
+        position: relative;
+        inset: auto;
+        flex: 1 1 0;
+        order: -1;
+        margin: calc(var(--header-height) + 2.75rem) 0 0.75rem;
     }
 
     .chapter-side,
@@ -2207,78 +2381,12 @@ main,
         padding-inline: 1.1rem;
     }
 
-    .chip-cta {
-        display: none;
-    }
-
-    /* Jornada: faixa fina logo abaixo do header */
-    .journey-nav {
-        left: 0;
-        right: 0;
-        top: var(--header-height);
-        translate: 0 0;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0 var(--gutter);
-    }
-
-    .journey-nav ol {
-        display: flex;
-        gap: 0.1rem;
-    }
-
-    .journey-name {
-        display: none;
-    }
-
-    .journey-nav a {
-        min-width: 32px;
-        min-height: 36px;
-    }
-
-    .journey-nav a[aria-current="step"] .journey-number {
-        text-decoration: underline;
-        text-underline-offset: 4px;
-    }
-
-    .journey-nav .journey-skip {
-        margin-top: 0;
-    }
-
-    .rail-progress {
-        display: none;
-    }
-
-    .chip {
-        grid-template-columns: 64px minmax(0, 1fr);
-    }
-
-    .chip img {
-        width: 64px;
-    }
-
-    /* TRILHO: arrasto nativo no celular */
-    .rail {
-        display: block;
-        min-height: 0;
-        overflow-x: auto;
-        scroll-snap-type: x proximity;
-        scrollbar-width: none;
-    }
-
-    .rail-track {
-        padding: 3rem var(--gutter) 2.5rem;
-    }
-
     .rail-intro {
         width: 76vw;
-        scroll-snap-align: start;
     }
 
     .rail-cards .product-card {
         width: 72vw;
-        scroll-snap-align: center;
     }
 
     .rail-end {
@@ -2379,6 +2487,219 @@ main,
 
     .toast-container {
         bottom: 5rem;
+    }
+}
+
+/* =========================================
+   TELAS PEQUENAS OU BAIXAS (celular em pé ou deitado)
+   ========================================= */
+@media (max-width: 768px), (orientation: landscape) and (max-height: 540px) {
+    .chip-cta {
+        display: none;
+    }
+
+    /* Jornada: faixa fina logo abaixo do header */
+    .journey-nav {
+        left: 0;
+        right: 0;
+        top: var(--header-height);
+        translate: 0 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 var(--gutter);
+    }
+
+    .journey-nav ol {
+        display: flex;
+        gap: 0.1rem;
+    }
+
+    .journey-name {
+        display: none;
+    }
+
+    .journey-nav a {
+        min-width: 40px;
+        min-height: 40px;
+        justify-content: center;
+    }
+
+    .journey-nav a[aria-current="step"] .journey-number {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+
+    .journey-nav .journey-skip {
+        margin-top: 0;
+    }
+
+    .rail-progress {
+        display: none;
+    }
+
+    .chip {
+        grid-template-columns: 64px minmax(0, 1fr);
+    }
+
+    .chip img {
+        width: 64px;
+    }
+
+    /* TRILHO: arrasto nativo com o dedo */
+    .rail {
+        display: block;
+        min-height: 0;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+    }
+
+    .rail-track {
+        padding: 3rem var(--gutter) 2.5rem;
+    }
+
+    .rail-intro {
+        scroll-snap-align: start;
+    }
+
+    .rail-cards .product-card {
+        scroll-snap-align: center;
+    }
+}
+
+/* =========================================
+   CELULAR DEITADO: arte à esquerda, texto à direita
+   ========================================= */
+@media (orientation: landscape) and (max-height: 540px) {
+    :root {
+        --header-height: 3.25rem;
+    }
+
+    .logo-mark {
+        width: 3.125rem;
+    }
+
+    .hero {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+        column-gap: var(--gutter);
+    }
+
+    .hero-stage .art-slot {
+        width: min(100cqw, 100cqh * 1.97);
+    }
+
+    .hero-copy {
+        flex-direction: column;
+        align-items: stretch;
+        align-self: end;
+        gap: 1rem;
+    }
+
+    .hero-title {
+        font-size: clamp(1.5rem, 9vh, 3rem);
+    }
+
+    .hero-meta {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+
+    .hero-meta .btn {
+        order: -1;
+        min-height: 48px;
+    }
+
+    .hero-meta .label {
+        display: none;
+    }
+
+    .chapter {
+        height: 180svh;
+    }
+
+    .chapter-pin {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr);
+        column-gap: var(--gutter);
+        padding: calc(var(--header-height) + 2.75rem) var(--gutter) 1rem;
+    }
+
+    .chapter-stage {
+        position: relative;
+        inset: auto;
+        grid-column: 1;
+        grid-row: 1 / -1;
+    }
+
+    .chapter-side,
+    .chapter-verb {
+        position: static;
+        width: auto;
+        grid-column: 2;
+    }
+
+    .chapter-side-left {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .chapter-tagline {
+        margin-top: 0;
+        font-size: clamp(1.3rem, 6vh, 1.9rem);
+        text-align: right;
+    }
+
+    .chapter-verb {
+        grid-row: 2;
+        margin: 0.25rem 0 0.5rem;
+        font-size: clamp(2.5rem, 15vh, 5rem);
+        text-align: left;
+    }
+
+    .chapter-side-right {
+        grid-row: 3;
+        align-self: end;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 0.6rem;
+    }
+
+    .chapter-story {
+        grid-column: 1 / -1;
+        font-size: 0.95rem;
+    }
+
+    .chapter-buy {
+        min-height: 44px;
+        padding-inline: 1.1rem;
+    }
+
+    .rail-intro {
+        width: 44vw;
+    }
+
+    .rail-title {
+        font-size: clamp(2.2rem, 14vh, 4rem);
+    }
+
+    .rail-cards .product-card {
+        width: min(38vw, 62svh);
+    }
+
+    .rail-end {
+        width: 34vw;
+    }
+
+    .tee-stage {
+        height: 78svh;
     }
 }
 

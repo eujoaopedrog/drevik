@@ -75,6 +75,11 @@ document.body.insertAdjacentHTML('beforeend', `
         <div class="cart-footer" id="cart-footer">
             <p class="shipping-note" id="shipping-note"></p>
             <div class="shipping-bar" aria-hidden="true"><span id="shipping-bar-fill"></span></div>
+            <div class="cep-field">
+                <label class="selector-label" for="cep-input">CEP de entrega (opcional)</label>
+                <input type="text" class="cep-input" id="cep-input" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000">
+                <p class="cep-result" id="cep-result" aria-live="polite"></p>
+            </div>
             <div class="cart-subtotal">
                 <span>Subtotal</span>
                 <strong id="cart-subtotal">R$ 0,00</strong>
@@ -130,6 +135,7 @@ document.body.insertAdjacentHTML('beforeend', `
             <a href="shop.html">Coleção</a>
             <a href="index.html#manifesto">Manifesto</a>
             <a href="index.html#como-comprar">Como comprar</a>
+            <a href="ajuda.html">Dúvidas</a>
             <button type="button" id="menu-search">Buscar</button>
             <button type="button" id="menu-saved">Salvas</button>
         </nav>
@@ -364,6 +370,75 @@ const cartPanel = $('#cart-panel');
 const cartItemsEl = $('#cart-items');
 const cartFooter = $('#cart-footer');
 
+// CEP de entrega: o endereço vai junto no pedido. O valor do frete segue combinado no WhatsApp.
+const CEP_STORAGE_KEY = 'drevik_cep';
+let delivery = null;
+let cepLookupId = 0;
+
+const saveDelivery = () => {
+    try {
+        if (delivery) localStorage.setItem(CEP_STORAGE_KEY, JSON.stringify(delivery));
+        else localStorage.removeItem(CEP_STORAGE_KEY);
+    } catch { /* sem storage, o CEP vale só para esta página */ }
+};
+
+const refreshOrderLink = () => {
+    const lines = getCartLines();
+    if (lines.length) $('#cart-whatsapp').href = whatsappUrl(buildOrderMessage(lines));
+};
+
+const lookupCep = async (digits) => {
+    const id = ++cepLookupId;
+    const result = $('#cep-result');
+    const cep = `${digits.slice(0, 5)}-${digits.slice(5)}`;
+    result.textContent = 'Buscando endereço...';
+    try {
+        const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+        if (!response.ok) throw new Error('Falha na busca do CEP');
+        const data = await response.json();
+        if (id !== cepLookupId) return;
+        if (data.erro) {
+            delivery = null;
+            result.textContent = 'CEP não encontrado. Confira os números.';
+        } else {
+            const city = `${data.localidade}/${data.uf}`;
+            delivery = { cep, address: [data.logradouro, data.bairro, city].filter(Boolean).join(', ') };
+            result.textContent = delivery.address;
+        }
+    } catch {
+        if (id !== cepLookupId) return;
+        // Sem o endereço, o CEP continua valendo para o pedido
+        delivery = { cep, address: '' };
+        result.textContent = 'Não foi possível buscar o endereço, mas o CEP vai no pedido.';
+    }
+    saveDelivery();
+    refreshOrderLink();
+};
+
+const cepInput = $('#cep-input');
+try {
+    const saved = JSON.parse(localStorage.getItem(CEP_STORAGE_KEY));
+    if (saved && saved.cep) {
+        delivery = saved;
+        cepInput.value = saved.cep;
+        $('#cep-result').textContent = saved.address;
+    }
+} catch { /* CEP salvo ilegível: começa sem CEP */ }
+
+cepInput.addEventListener('input', () => {
+    const digits = cepInput.value.replace(/\D/g, '').slice(0, 8);
+    cepInput.value = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+    if (digits.length === 8) {
+        lookupCep(digits);
+        return;
+    }
+    cepLookupId++;
+    delivery = null;
+    $('#cep-result').textContent = '';
+    saveDelivery();
+    refreshOrderLink();
+});
+
 const buildOrderMessage = (lines) => {
     const total = getCartTotal(lines);
     const orderLines = lines.map(({ quantity, product, color, size }) =>
@@ -376,6 +451,7 @@ const buildOrderMessage = (lines) => {
         ...orderLines,
         '',
         `Total dos produtos: ${formatPrice(total)}`,
+        ...(delivery ? [`Entrega: CEP ${delivery.cep}${delivery.address ? ` (${delivery.address})` : ''}`] : []),
         total >= FREE_SHIPPING_MIN
             ? 'Pedido com frete grátis. Gostaria de confirmar a disponibilidade.'
             : 'Gostaria de confirmar a disponibilidade e combinar o frete.'
@@ -687,7 +763,9 @@ if (routeStages) {
         return `
             <article class="chapter ${tone}" id="etapa-${i + 1}">
                 <div class="chapter-pin">
-                    <img class="chapter-art" src="${product.ink}" alt="" loading="lazy">
+                    <div class="chapter-stage" aria-hidden="true">
+                        <div class="art-slot"><img class="chapter-art" src="${product.ink}" alt="" loading="lazy"></div>
+                    </div>
                     <div class="chapter-side chapter-side-left">
                         <p class="label">Etapa ${i + 1} de ${PRODUCTS.length}</p>
                         <p class="script chapter-tagline">${product.tagline}</p>
@@ -801,6 +879,33 @@ if (productLayout) {
         document.title = `${product.name} | DREVIK`;
         $('#breadcrumb-product').textContent = product.name;
 
+        // Dados da peça para o Google, que lê a página depois de executar o script
+        const productUrl = new URL(`product.html?id=${product.id}`, window.location.href).href;
+        const canonical = document.createElement('link');
+        canonical.rel = 'canonical';
+        canonical.href = productUrl;
+        document.head.appendChild(canonical);
+        $('meta[name="description"]').content = product.story;
+        const productData = document.createElement('script');
+        productData.type = 'application/ld+json';
+        productData.textContent = JSON.stringify({
+            '@context': 'https://schema.org',
+            '@type': 'Product',
+            name: product.name,
+            description: product.story,
+            image: new URL(product.images[product.printSide].src, window.location.href).href,
+            brand: { '@type': 'Brand', name: 'DREVIK' },
+            offers: {
+                '@type': 'Offer',
+                url: productUrl,
+                priceCurrency: 'BRL',
+                price: product.price.toFixed(2),
+                itemCondition: 'https://schema.org/NewCondition',
+                availability: `https://schema.org/${product.isSoldOut ? 'SoldOut' : 'InStock'}`
+            }
+        });
+        document.head.appendChild(productData);
+
         const otherSide = product.printSide === 'costas' ? 'frente' : 'costas';
         const gallery = [
             product.images[product.printSide],
@@ -890,6 +995,7 @@ if (productLayout) {
                         <li>O pedido abre uma mensagem pronta. Pagamento e frete são combinados por lá.</li>
                         ${pairForFreeShipping ? '<li>Levando duas peças, o frete sai grátis.</li>' : ''}
                     </ul>
+                    <button type="button" class="share-btn" id="share-product">Compartilhar esta peça</button>
                 </div>
 
                 <details class="product-desc" ${window.innerWidth > 1024 ? 'open' : ''}>
@@ -904,6 +1010,23 @@ if (productLayout) {
         `;
 
         window.DREVIK_PRODUCT = product;
+
+        // === Compartilhar ===
+        // O link leva à página curta da peça, que traz a foto e o nome na prévia das conversas
+        $('#share-product').addEventListener('click', async () => {
+            const url = new URL(`peca/${product.slug}.html`, window.location.href).href;
+            try {
+                if (navigator.share) {
+                    await navigator.share({ title: `${product.name} | DREVIK`, text: product.tagline, url });
+                } else {
+                    await navigator.clipboard.writeText(url);
+                    showToast('Link copiado');
+                }
+            } catch (error) {
+                // Fechar a janela de compartilhar não é erro
+                if (error.name !== 'AbortError') showToast('Não foi possível compartilhar agora');
+            }
+        });
 
         // === Guia de medidas ===
         const sizeBody = $('#size-body');
