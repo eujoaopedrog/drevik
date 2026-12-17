@@ -29,8 +29,7 @@
     --fg: var(--preto);
 }
 
-/* Troca de página: a foto da peça viaja do card até o produto,
-   e a página nova sobe por cima da antiga como uma cortina */
+/* Troca de página: a foto da peça viaja do card até o produto */
 @view-transition {
     navigation: auto;
 }
@@ -40,28 +39,10 @@
     animation-timing-function: var(--ease-out);
 }
 
-::view-transition-old(root) {
-    animation: 0.5s var(--ease-out) both pagina-sai;
-}
-
+/* A página em si troca na hora, sem esmaecer */
+::view-transition-old(root),
 ::view-transition-new(root) {
-    animation: 0.75s var(--ease-out) both pagina-entra;
-}
-
-@keyframes pagina-sai {
-    to {
-        opacity: 0.4;
-        transform: translateY(-4vh) scale(0.985);
-    }
-}
-
-@keyframes pagina-entra {
-    from {
-        clip-path: inset(100% 0 0 0);
-    }
-    to {
-        clip-path: inset(0 0 0 0);
-    }
+    animation: none;
 }
 
 *,

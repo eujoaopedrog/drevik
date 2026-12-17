@@ -154,9 +154,8 @@ const startJourney = async () => {
 
     gsap.ticker.add((time, delta) => journey.tick(time, delta / 1000));
 
-    gsap.to(uniforms.uIntro, { value: 1, duration: 2.1, ease: 'power3.out', delay: 0.05 });
-    revealLines(document.querySelector('.hero-title'), { delay: 0.5 });
-    gsap.from('.hero-meta > *', { autoAlpha: 0, y: 14, duration: 0.9, delay: 1, stagger: 0.08, ease: 'power3.out' });
+    // O site abre já montado: o DK aparece formado, sem animação de entrada
+    uniforms.uIntro.value = 1;
 
     // Cada capítulo que entra arrasta os grãos para a próxima estampa
     chapters.forEach((chapter, index) => {
@@ -346,9 +345,6 @@ const startShop = () => {
     const grid = document.querySelector('#shop-grid');
     if (!grid || reducedMotion) return;
 
-    revealLines(document.querySelector('.shop-title'));
-    gsap.from('#shop-grid .product-card', { y: 50, autoAlpha: 0, duration: 1, ease: 'expo.out', stagger: 0.07, delay: 0.2 });
-
     // O script.js redesenha a grade ao filtrar: os cards novos entram em sequência
     new MutationObserver(() => {
         gsap.from(grid.querySelectorAll('.product-card'), { y: 30, opacity: 0, duration: 0.65, ease: 'expo.out', stagger: 0.05 });
@@ -361,8 +357,6 @@ const startShop = () => {
 const startProduct = async () => {
     const product = window.DREVIK_PRODUCT;
     if (!product) return;
-
-    revealLines(document.querySelector('.product-name'));
 
     const viewport = document.querySelector('.embla');
     if (viewport) {
