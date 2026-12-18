@@ -66,26 +66,52 @@ document.body.insertAdjacentHTML('beforeend', `
         <div class="search-results" id="search-results" aria-live="polite"></div>
     </dialog>
 
-    <dialog class="panel panel-drawer" id="cart-panel" aria-labelledby="cart-title">
+    <dialog class="panel panel-drawer cart-panel" id="cart-panel" aria-labelledby="cart-title">
         <div class="panel-header">
-            <h2 class="panel-title" id="cart-title">Sacola</h2>
+            <h2 class="panel-title" id="cart-title">Sacola <span class="cart-heading-count" id="cart-heading-count"></span></h2>
             <button type="button" class="panel-close" data-close>Fechar</button>
         </div>
-        <div class="panel-body" id="cart-items"></div>
-        <div class="cart-footer" id="cart-footer">
+        <div class="cart-progress" id="cart-progress">
             <p class="shipping-note" id="shipping-note"></p>
             <div class="shipping-bar" aria-hidden="true"><span id="shipping-bar-fill"></span></div>
-            <div class="cep-field">
-                <label class="selector-label" for="cep-input">CEP de entrega (opcional)</label>
-                <input type="text" class="cep-input" id="cep-input" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000">
-                <p class="cep-result" id="cep-result" aria-live="polite"></p>
+        </div>
+        <div class="panel-body cart-body">
+            <div class="cart-items" id="cart-items"></div>
+            <div class="cart-extras" id="cart-extras">
+                <div class="cart-section">
+                    <div class="cart-section-head">
+                        <label class="selector-label" for="cep-input">CEP de entrega</label>
+                        <a class="cart-help" data-keep-open href="https://buscacepinter.correios.com.br/app/endereco/index.php" target="_blank" rel="noopener">Não sei meu CEP</a>
+                    </div>
+                    <input type="text" class="cep-input" id="cep-input" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000">
+                    <p class="cep-result" id="cep-result" aria-live="polite"></p>
+                </div>
+                <div class="cart-section">
+                    <div class="cart-section-head">
+                        <label class="selector-label" for="cart-note">Observação</label>
+                        <span class="cart-help" id="cart-note-count">opcional</span>
+                    </div>
+                    <textarea class="cart-note" id="cart-note" rows="2" maxlength="240" placeholder="Presente, melhor horário para entrega, dúvida de tamanho..."></textarea>
+                </div>
+                <div class="cart-suggest" id="cart-suggest"></div>
             </div>
-            <div class="cart-subtotal">
-                <span>Subtotal</span>
-                <strong id="cart-subtotal">R$ 0,00</strong>
-            </div>
-            <a class="btn btn-primary btn-block" id="cart-whatsapp" target="_blank" rel="noopener">Finalizar no WhatsApp</a>
-            <p class="cart-footnote">Abre uma mensagem pronta. Pagamento e frete são combinados por lá.</p>
+        </div>
+        <div class="cart-footer" id="cart-footer">
+            <dl class="cart-summary">
+                <div><dt>Subtotal <span id="cart-summary-count"></span></dt><dd id="cart-subtotal">R$ 0,00</dd></div>
+                <div class="cart-saving" id="cart-saving-row" hidden><dt>Economia</dt><dd id="cart-saving"></dd></div>
+                <div><dt>Frete</dt><dd id="cart-shipping"></dd></div>
+                <div class="cart-total"><dt>Total</dt><dd><strong id="cart-total">R$ 0,00</strong><span id="cart-installments"></span></dd></div>
+            </dl>
+            <a class="btn btn-primary btn-block cart-checkout" id="cart-whatsapp" target="_blank" rel="noopener">
+                <svg class="cart-wa-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.4.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>
+                <span>Finalizar pedido no WhatsApp</span>
+            </a>
+            <ul class="cart-trust">
+                <li>Sem cadastro</li>
+                <li>Até ${MAX_INSTALLMENTS}x sem juros</li>
+                <li><a href="ajuda.html#trocas">Trocas e devoluções</a></li>
+            </ul>
         </div>
     </dialog>
 
@@ -154,9 +180,9 @@ $$('dialog.panel').forEach(panel => {
     panel.addEventListener('click', (e) => {
         // Clique fora do conteúdo cai no próprio dialog (backdrop)
         if (e.target === panel || e.target.closest('[data-close]')) panel.close();
-    });
-    panel.querySelectorAll('a[href]').forEach(link => {
-        link.addEventListener('click', () => panel.close());
+        // Links levam para outra página: o painel fecha junto (inclusive os criados depois)
+        const link = e.target.closest('a[href]');
+        if (link && !link.hasAttribute('data-keep-open') && !link.classList.contains('is-disabled')) panel.close();
     });
 });
 
@@ -369,9 +395,43 @@ if (savedToggle) savedToggle.addEventListener('click', openSaved);
 const cartPanel = $('#cart-panel');
 const cartItemsEl = $('#cart-items');
 const cartFooter = $('#cart-footer');
+const MAX_QUANTITY = 10;
+
+const lineKey = (item) => `${item.id}|${item.color}|${item.size}`;
+const pieceCount = (n) => `${n} ${n === 1 ? 'peça' : 'peças'}`;
+
+// Uma linha só entra no pedido se a peça e o tamanho ainda existem em estoque
+const isLineAvailable = ({ product, size }) =>
+    !product.isSoldOut && product.sizes.includes(size) && !(product.sizesOutOfStock || []).includes(size);
+
+const summarizeCart = (lines) => {
+    const available = lines.filter(isLineAvailable);
+    const subtotal = getCartTotal(available);
+    const saving = available.reduce((sum, { product, quantity }) =>
+        sum + (product.oldPrice ? (product.oldPrice - product.price) * quantity : 0), 0);
+    const pieces = available.reduce((sum, line) => sum + line.quantity, 0);
+    return { available, subtotal, saving, pieces, freeShipping: subtotal >= FREE_SHIPPING_MIN };
+};
+
+// Código curto do pedido: ajuda a DREVIK e o cliente a falarem do mesmo pedido no WhatsApp
+const ORDER_STORAGE_KEY = 'drevik_order';
+const getOrderCode = () => {
+    try {
+        let code = localStorage.getItem(ORDER_STORAGE_KEY);
+        if (!code) {
+            code = `DRV-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+            localStorage.setItem(ORDER_STORAGE_KEY, code);
+        }
+        return code;
+    } catch { return 'DRV'; }
+};
+const resetOrderCode = () => {
+    try { localStorage.removeItem(ORDER_STORAGE_KEY); } catch { /* sem storage */ }
+};
 
 // CEP de entrega: o endereço vai junto no pedido. O valor do frete segue combinado no WhatsApp.
 const CEP_STORAGE_KEY = 'drevik_cep';
+const NOTE_STORAGE_KEY = 'drevik_note';
 let delivery = null;
 let cepLookupId = 0;
 
@@ -392,6 +452,7 @@ const lookupCep = async (digits) => {
     const result = $('#cep-result');
     const cep = `${digits.slice(0, 5)}-${digits.slice(5)}`;
     result.textContent = 'Buscando endereço...';
+    result.classList.remove('is-error');
     try {
         const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
         if (!response.ok) throw new Error('Falha na busca do CEP');
@@ -400,6 +461,7 @@ const lookupCep = async (digits) => {
         if (data.erro) {
             delivery = null;
             result.textContent = 'CEP não encontrado. Confira os números.';
+            result.classList.add('is-error');
         } else {
             const city = `${data.localidade}/${data.uf}`;
             delivery = { cep, address: [data.logradouro, data.bairro, city].filter(Boolean).join(', ') };
@@ -439,114 +501,254 @@ cepInput.addEventListener('input', () => {
     refreshOrderLink();
 });
 
+// Observação livre: vai no fim da mensagem do pedido
+const noteInput = $('#cart-note');
+const noteCount = $('#cart-note-count');
+const updateNoteCount = () => {
+    const length = noteInput.value.length;
+    noteCount.textContent = length ? `${length}/${noteInput.maxLength}` : 'opcional';
+};
+try { noteInput.value = localStorage.getItem(NOTE_STORAGE_KEY) || ''; } catch { /* sem storage */ }
+updateNoteCount();
+noteInput.addEventListener('input', () => {
+    try { localStorage.setItem(NOTE_STORAGE_KEY, noteInput.value); } catch { /* sem storage */ }
+    updateNoteCount();
+    refreshOrderLink();
+});
+
 const buildOrderMessage = (lines) => {
-    const total = getCartTotal(lines);
-    const orderLines = lines.map(({ quantity, product, color, size }) =>
-        `${quantity}x ${product.name} - ${size} - ${formatPrice(product.price)} cada${color ? ` (${color})` : ''}`
-    );
+    const { available, subtotal, freeShipping } = summarizeCart(lines);
+    const note = noteInput.value.trim();
+    const items = available.map(({ quantity, product, color, size }, i) => [
+        `${i + 1}. *${product.name}*`,
+        `   Tamanho ${size}${color ? ` · ${color}` : ''} · ${quantity} un.`,
+        `   ${formatPrice(product.price * quantity)}${quantity > 1 ? ` (${formatPrice(product.price)} cada)` : ''}`
+    ].join('\n'));
 
     return [
-        'Olá, DREVIK! Quero fazer um pedido:',
+        'Olá, DREVIK! Quero fazer este pedido:',
         '',
-        ...orderLines,
+        `*Pedido ${getOrderCode()}*`,
         '',
-        `Total dos produtos: ${formatPrice(total)}`,
-        ...(delivery ? [`Entrega: CEP ${delivery.cep}${delivery.address ? ` (${delivery.address})` : ''}`] : []),
-        total >= FREE_SHIPPING_MIN
-            ? 'Pedido com frete grátis. Gostaria de confirmar a disponibilidade.'
-            : 'Gostaria de confirmar a disponibilidade e combinar o frete.'
+        items.join('\n\n'),
+        '',
+        `Subtotal: ${formatPrice(subtotal)}`,
+        `Frete: ${freeShipping ? 'grátis' : 'a combinar'}`,
+        `*Total: ${formatPrice(subtotal)}*${freeShipping ? '' : ' + frete'}`,
+        `Pagamento: Pix, boleto ou cartão em até ${MAX_INSTALLMENTS}x sem juros`,
+        ...(delivery ? ['', `Entrega: CEP ${delivery.cep}${delivery.address ? ` (${delivery.address})` : ''}`] : []),
+        ...(note ? ['', `Observação: ${note}`] : []),
+        '',
+        'Pode confirmar a disponibilidade?'
     ].join('\n');
 };
+
+// Peça removida fica alguns segundos no lugar, com a opção de desfazer
+let removed = null;
+let highlightKey = null;
+
+const clearRemoved = () => {
+    if (removed) clearTimeout(removed.timer);
+    removed = null;
+};
+
+const lineItemHTML = (line) => {
+    const { index, product, color, size, quantity } = line;
+    const available = isLineAvailable(line);
+    const url = `product.html?id=${product.id}`;
+    const sizes = product.sizes.filter(s => s === size || !(product.sizesOutOfStock || []).includes(s));
+    const lineTotal = product.price * quantity;
+    return `
+        <li class="line-item${available ? '' : ' is-unavailable'}${lineKey(line) === highlightKey ? ' is-new' : ''}" data-index="${index}">
+            <a class="line-item-img" href="${url}" tabindex="-1" aria-hidden="true">
+                <img src="${product.images[product.printSide].src}" alt="" loading="lazy">
+            </a>
+            <div class="line-item-info">
+                <div class="line-item-top">
+                    <h3><a href="${url}">${product.name}</a></h3>
+                    <span class="line-item-price">
+                        ${product.oldPrice && available ? `<s>${formatPrice(product.oldPrice * quantity)}</s>` : ''}
+                        ${formatPrice(lineTotal)}
+                    </span>
+                </div>
+                <div class="line-item-meta">
+                    <span>${color}</span>
+                    <label class="line-item-size">
+                        <span class="sr-only">Tamanho de ${product.name}</span>
+                        <select data-action="size" data-index="${index}">
+                            ${sizes.map(s => `<option value="${s}" ${s === size ? 'selected' : ''}>Tam. ${s}</option>`).join('')}
+                        </select>
+                    </label>
+                    ${quantity > 1 ? `<span>${formatPrice(product.price)} cada</span>` : ''}
+                </div>
+                ${available ? '' : `<p class="line-item-alert">${product.isSoldOut ? 'Esta peça esgotou' : 'Este tamanho esgotou'}. Ela não vai no pedido.</p>`}
+                <div class="line-item-actions">
+                    <div class="qty" role="group" aria-label="Quantidade de ${product.name}">
+                        <button type="button" class="qty-btn" data-action="minus" data-index="${index}" ${quantity <= 1 ? 'disabled' : ''} aria-label="Tirar uma">−</button>
+                        <span class="qty-value" aria-live="polite">${quantity}</span>
+                        <button type="button" class="qty-btn" data-action="plus" data-index="${index}" ${quantity >= MAX_QUANTITY || !available ? 'disabled' : ''} aria-label="Adicionar mais uma">+</button>
+                    </div>
+                    <button type="button" class="line-item-remove" data-action="remove" data-index="${index}">Remover</button>
+                </div>
+            </div>
+        </li>
+    `;
+};
+
+const removedHTML = () => `
+    <li class="line-removed">
+        <span>${removed.product.name} (${removed.item.size}) saiu da sacola.</span>
+        <button type="button" data-action="undo">Desfazer</button>
+    </li>
+`;
+
+const suggestionHTML = (products, title) => `
+    <p class="label">${title}</p>
+    ${products.map(p => `
+        <button type="button" class="suggest-item" data-quick="${p.id}" aria-label="Comprar ${p.name}">
+            <img src="${p.images[p.printSide].src}" alt="">
+            <span><strong>${p.name}</strong>${formatPrice(p.price)}</span>
+            <span class="suggest-add" aria-hidden="true">+</span>
+        </button>
+    `).join('')}
+`;
 
 const renderCart = () => {
     if (!cartItemsEl) return;
     const lines = getCartLines();
+    const extras = $('#cart-extras');
+    const suggest = $('#cart-suggest');
 
     if (lines.length === 0) {
+        const saved = getWishlist().length;
         cartItemsEl.innerHTML = `
-            <div class="panel-empty">
-                <p>Sua sacola está vazia. Cada processo começa com uma peça.</p>
-                <a class="btn" href="shop.html">Ver a coleção</a>
+            ${removed ? `<ul class="line-list">${removedHTML()}</ul>` : ''}
+            <div class="panel-empty cart-empty">
+                <p class="cart-empty-title">Sua sacola está vazia.</p>
+                <p>Cada processo começa com uma peça.</p>
+                <div class="cart-empty-actions">
+                    <a class="btn btn-primary" href="shop.html">Ver a coleção</a>
+                    ${saved ? `<button type="button" class="btn" id="cart-open-saved">Ver ${pieceCount(saved)} ${saved === 1 ? 'salva' : 'salvas'}</button>` : ''}
+                </div>
             </div>
+            <div class="cart-suggest">${suggestionHTML(PRODUCTS.filter(p => !p.isSoldOut).slice(0, 4), 'Comece por aqui')}</div>
         `;
-        cartItemsEl.querySelector('a').addEventListener('click', () => cartPanel.close());
+        $('#cart-open-saved')?.addEventListener('click', () => openSaved());
+        extras.hidden = true;
         cartFooter.hidden = true;
+        $('#cart-progress').hidden = true;
+        $('#cart-heading-count').textContent = '';
         return;
     }
 
+    extras.hidden = false;
     cartFooter.hidden = false;
+    $('#cart-progress').hidden = false;
 
-    cartItemsEl.innerHTML = lines.map(({ index, product, color, size, quantity }) => `
-        <div class="line-item">
-            <div class="line-item-img">
-                <img src="${product.images[product.printSide].src}" alt="">
-            </div>
-            <div class="line-item-info">
-                <h3>${product.name}</h3>
-                <span class="line-item-meta">${color} / ${size}</span>
-                <span class="line-item-price">${formatPrice(product.price)}</span>
-                <div class="qty">
-                    <button type="button" class="qty-btn" data-action="minus" data-index="${index}" aria-label="Tirar uma ${product.name}">−</button>
-                    <span class="qty-value" aria-label="Quantidade">${quantity}</span>
-                    <button type="button" class="qty-btn" data-action="plus" data-index="${index}" aria-label="Adicionar mais uma ${product.name}">+</button>
-                    <button type="button" class="line-item-remove" data-action="remove" data-index="${index}">Remover</button>
-                </div>
-            </div>
-        </div>
-    `).join('');
+    const rows = lines.map(lineItemHTML);
+    if (removed) rows.splice(Math.min(removed.index, rows.length), 0, removedHTML());
+    cartItemsEl.innerHTML = `<ul class="line-list">${rows.join('')}</ul>`;
 
-    const total = getCartTotal(lines);
-    const missing = FREE_SHIPPING_MIN - total;
+    const { subtotal, saving, pieces, freeShipping } = summarizeCart(lines);
+    const missing = FREE_SHIPPING_MIN - subtotal;
 
     const inCart = lines.map(line => line.id);
     const suggestions = missing > 0
         ? PRODUCTS.filter(p => !inCart.includes(p.id) && !p.isSoldOut && p.price >= missing).slice(0, 2)
         : [];
-    if (suggestions.length > 0) {
-        cartItemsEl.insertAdjacentHTML('beforeend', `
-            <div class="cart-suggest">
-                <p class="label">Mais uma e o frete sai grátis</p>
-                ${suggestions.map(p => `
-                    <button type="button" class="suggest-item" data-quick="${p.id}" aria-label="Comprar ${p.name}">
-                        <img src="${p.images[p.printSide].src}" alt="">
-                        <span><strong>${p.name}</strong>${formatPrice(p.price)}</span>
-                        <span class="suggest-add" aria-hidden="true">+</span>
-                    </button>
-                `).join('')}
-            </div>
-        `);
-    }
-    $('#cart-subtotal').textContent = formatPrice(total);
+    suggest.hidden = suggestions.length === 0;
+    suggest.innerHTML = suggestions.length ? suggestionHTML(suggestions, 'Mais uma e o frete sai grátis') : '';
+
+    $('#cart-heading-count').textContent = `(${pieces})`;
+    $('#cart-summary-count').textContent = `(${pieceCount(pieces)})`;
+    $('#cart-subtotal').textContent = formatPrice(subtotal);
+    $('#cart-saving-row').hidden = saving <= 0;
+    $('#cart-saving').textContent = `− ${formatPrice(saving)}`;
+    $('#cart-shipping').textContent = freeShipping ? 'Grátis' : 'Combinado no WhatsApp';
+    $('#cart-shipping').classList.toggle('is-free', freeShipping);
+    $('#cart-total').textContent = formatPrice(subtotal);
+    $('#cart-installments').textContent = subtotal > 0
+        ? `ou ${MAX_INSTALLMENTS}x de ${formatPrice(subtotal / MAX_INSTALLMENTS)} sem juros`
+        : '';
     $('#shipping-note').textContent = missing > 0
         ? `Faltam ${formatPrice(missing)} para o frete grátis`
-        : 'Frete grátis garantido';
+        : 'Você ganhou frete grátis';
     $('#shipping-note').classList.toggle('done', missing <= 0);
-    $('#shipping-bar-fill').style.width = `${Math.min(100, (total / FREE_SHIPPING_MIN) * 100)}%`;
-    $('#cart-whatsapp').href = whatsappUrl(buildOrderMessage(lines));
+    $('#shipping-bar-fill').style.width = `${Math.min(100, (subtotal / FREE_SHIPPING_MIN) * 100)}%`;
+
+    const checkout = $('#cart-whatsapp');
+    const canCheckout = pieces > 0;
+    checkout.classList.toggle('is-disabled', !canCheckout);
+    checkout.setAttribute('aria-disabled', String(!canCheckout));
+    checkout.href = canCheckout ? whatsappUrl(buildOrderMessage(lines)) : '#';
+    highlightKey = null;
 };
 
 if (cartItemsEl) {
     cartItemsEl.addEventListener('click', (e) => {
-        const button = e.target.closest('[data-action]');
+        const button = e.target.closest('button[data-action]');
         if (!button) return;
 
         const cart = getCart();
+        if (button.dataset.action === 'undo') {
+            if (!removed) return;
+            cart.splice(Math.min(removed.index, cart.length), 0, removed.item);
+            clearRemoved();
+            setCart(cart);
+            renderCart();
+            return;
+        }
+
         const idx = Number(button.dataset.index);
         if (!cart[idx]) return;
 
         if (button.dataset.action === 'plus') {
-            cart[idx].quantity += 1;
-        } else if (button.dataset.action === 'minus' && cart[idx].quantity > 1) {
-            cart[idx].quantity -= 1;
-        } else {
+            cart[idx].quantity = Math.min(MAX_QUANTITY, cart[idx].quantity + 1);
+        } else if (button.dataset.action === 'minus') {
+            cart[idx].quantity = Math.max(1, cart[idx].quantity - 1);
+        } else if (button.dataset.action === 'remove') {
+            clearRemoved();
+            const [item] = cart.splice(idx, 1);
+            removed = { item, index: idx, product: findProduct(item.id) };
+            removed.timer = setTimeout(() => { removed = null; if (cartPanel.open) renderCart(); }, 6000);
+        }
+        setCart(cart);
+        if (cart.length === 0 && !removed) resetOrderCode();
+        renderCart();
+    });
+
+    // Trocar o tamanho sem tirar a peça da sacola; se já houver o mesmo tamanho, as quantidades se somam
+    cartItemsEl.addEventListener('change', (e) => {
+        const select = e.target.closest('select[data-action="size"]');
+        if (!select) return;
+        const cart = getCart();
+        const idx = Number(select.dataset.index);
+        const item = cart[idx];
+        if (!item) return;
+        const twin = cart.find((other, i) => i !== idx && other.id === item.id && other.color === item.color && other.size === select.value);
+        if (twin) {
+            twin.quantity = Math.min(MAX_QUANTITY, twin.quantity + item.quantity);
             cart.splice(idx, 1);
+            highlightKey = lineKey(twin);
+        } else {
+            item.size = select.value;
+            highlightKey = lineKey(item);
         }
         setCart(cart);
         renderCart();
     });
 }
 
+$('#cart-whatsapp').addEventListener('click', (e) => {
+    if (e.currentTarget.classList.contains('is-disabled')) {
+        e.preventDefault();
+        return;
+    }
+    showToast('Pedido aberto no WhatsApp. É só enviar a mensagem.');
+});
+
 const openCart = () => {
+    clearRemoved();
     renderCart();
     openPanel(cartPanel);
 };
@@ -556,13 +758,29 @@ const addToCart = (product, color, size, quantity = 1) => {
     const existing = cart.find(item => item.id === product.id && item.color === color && item.size === size);
 
     if (existing) {
-        existing.quantity += quantity;
+        existing.quantity = Math.min(MAX_QUANTITY, existing.quantity + quantity);
     } else {
         cart.push({ id: product.id, color, size, quantity });
     }
 
+    highlightKey = lineKey({ id: product.id, color, size });
     setCart(cart);
+
+    // O contador da sacola pulsa para mostrar que a peça entrou
+    const badge = $('#cart-count');
+    if (badge) {
+        badge.classList.remove('bump');
+        void badge.offsetWidth;
+        badge.classList.add('bump');
+    }
 };
+
+// Outra aba mexeu na sacola: atualiza contador e painel aberto
+window.addEventListener('storage', (e) => {
+    if (e.key !== STORAGE_KEYS.cart && e.key !== STORAGE_KEYS.wishlist) return;
+    updateBadges();
+    if (cartPanel?.open) renderCart();
+});
 
 const cartToggle = $('#cart-toggle');
 if (cartToggle) cartToggle.addEventListener('click', openCart);
