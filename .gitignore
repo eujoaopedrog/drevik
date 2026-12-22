@@ -1,0 +1,6 @@
+# Chaves e bancos locais nunca vão para o GitHub
+.env*
+.dev.vars*
+.wrangler/
+node_modules/
+.claude/

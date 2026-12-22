@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=19">
+    <link rel="stylesheet" href="style.css?v=21">
     <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
     <script type="speculationrules">
     { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
@@ -38,9 +38,11 @@
             <a href="shop.html">Coleção</a>
             <a href="index.html#manifesto">Manifesto</a>
             <a href="index.html#como-comprar">Como comprar</a>
+            <a href="pedidos.html">Meus pedidos</a>
         </nav>
         <div class="nav-actions">
             <button type="button" class="nav-btn nav-btn-desktop" id="search-toggle">Buscar</button>
+            <a class="nav-btn nav-btn-desktop" href="conta.html">Conta</a>
             <button type="button" class="nav-btn nav-btn-desktop" id="saved-toggle">Salvas <span class="nav-count" id="saved-count">0</span></button>
             <button type="button" class="nav-btn nav-btn-bag" id="cart-toggle">Sacola <span class="nav-count" id="cart-count">0</span></button>
             <button type="button" class="nav-btn nav-btn-menu" id="menu-toggle">Menu</button>
@@ -53,22 +55,32 @@
         <section class="help-item" id="comprar" aria-labelledby="comprar-title">
             <h2 class="label" id="comprar-title">Como comprar</h2>
             <div class="help-text">
-                <p>Escolha a peça e o tamanho, coloque na sacola e finalize pelo WhatsApp. O pedido chega pronto, sem cadastro. Pagamento e frete são combinados na conversa.</p>
+                <p>Escolha a peça e o tamanho, coloque na sacola, informe o endereço de entrega e pague pelo Mercado Pago. Não precisa criar conta na loja.</p>
+                <p>Depois da compra, acompanhe tudo em <a href="pedidos.html">Meus pedidos</a> com o código do pedido e o WhatsApp que você informou.</p>
             </div>
         </section>
 
         <section class="help-item" id="pagamento" aria-labelledby="pagamento-title">
             <h2 class="label" id="pagamento-title">Pagamento</h2>
             <div class="help-text">
-                <p>Pix, Visa, Master, Elo e boleto. Parcelamento em até 6x sem juros.</p>
+                <p>Pix, Visa, Master, Elo e boleto. Parcelamento em até 6x sem juros. O pagamento é feito na página do Mercado Pago, e a DREVIK não vê os dados do seu cartão.</p>
             </div>
         </section>
 
         <section class="help-item" id="frete" aria-labelledby="frete-title">
             <h2 class="label" id="frete-title">Frete</h2>
             <div class="help-text">
-                <p>Frete grátis acima de R$ 299. Nos outros pedidos, o valor e o prazo são combinados pelo WhatsApp.</p>
-                <p>Se informar o CEP na sacola, o endereço já vai junto com o pedido.</p>
+                <p>Frete grátis acima de R$ 299. Nos outros pedidos, o valor depende da região:</p>
+                <ul class="shipping-list" id="shipping-list"></ul>
+                <p>O valor exato aparece na sacola quando você informa o CEP. Quando o pedido é enviado, o código de rastreio aparece em <a href="pedidos.html">Meus pedidos</a>.</p>
+            </div>
+        </section>
+
+        <section class="help-item" id="pontos" aria-labelledby="pontos-title">
+            <h2 class="label" id="pontos-title">Pontos</h2>
+            <div class="help-text">
+                <p>Com uma <a href="conta.html">conta na DREVIK</a>, cada R$ 1 em peças vale 1 ponto. A cada 100 pontos, você ganha R$ 5 de desconto, até metade do valor das peças.</p>
+                <p>Os pontos entram quando o pagamento é aprovado e saem se a compra for devolvida. Em um pedido que não foi pago, os pontos usados voltam depois de um dia. O frete não soma pontos.</p>
             </div>
         </section>
 
@@ -92,6 +104,16 @@
             </div>
         </section>
 
+        <section class="help-item" id="privacidade" aria-labelledby="privacidade-title">
+            <h2 class="label" id="privacidade-title">Privacidade</h2>
+            <div class="help-text">
+                <p>Guardamos nome, telefone, e-mail e endereço para entregar seus pedidos, manter sua conta e somar pontos. Esses dados ficam cifrados no banco e não são vendidos.</p>
+                <p>O pagamento é feito no Mercado Pago, que recebe seu nome, contato e endereço para analisar a compra. A DREVIK não recebe os dados do cartão. O login usa o Firebase, do Google, que guarda seu e-mail e sua senha protegida. Do CPF, guardamos só um código para o login e os dois últimos números.</p>
+                <p>Usamos um cookie para manter você conectado, sem cookies de propaganda. Pedidos não pagos são apagados depois de 30 dias.</p>
+                <p>Para ver, corrigir ou apagar seus dados, fale com o suporte ou escreva para <a href="mailto:contato@drevik.com">contato@drevik.com</a>.</p>
+            </div>
+        </section>
+
         <div class="help-cta">
             <p class="help-cta-title">Não encontrou o que procurava?</p>
             <a class="btn" href="https://wa.me/554199463742" data-wa="Olá, DREVIK! Tenho uma dúvida." target="_blank" rel="noopener">Falar no WhatsApp</a>
@@ -108,9 +130,12 @@
             </nav>
             <nav aria-label="Atendimento">
                 <h2 class="label">Atendimento</h2>
-                <a href="https://wa.me/554199463742" data-wa="Olá, DREVIK! Tenho uma dúvida." target="_blank" rel="noopener">Falar no WhatsApp</a>
+                <a href="https://wa.me/554199463742" data-wa="Olá, DREVIK! Tenho uma dúvida." target="_blank" rel="noopener">Suporte no WhatsApp</a>
+                <a href="conta.html">Minha conta</a>
+                <a href="pedidos.html">Meus pedidos</a>
                 <a href="ajuda.html">Dúvidas</a>
                 <a href="ajuda.html#trocas">Trocas e devoluções</a>
+                <a href="ajuda.html#privacidade">Privacidade</a>
                 <a href="mailto:contato@drevik.com">contato@drevik.com</a>
             </nav>
             <div>
@@ -124,8 +149,8 @@
         <p class="footer-legal">&copy; 2026 DREVIK. Todos os direitos reservados.</p>
     </footer>
 
-    <script src="products.js?v=19"></script>
-    <script src="script.js?v=19"></script>
-    <script type="module" src="js/scroll.js?v=19"></script>
+    <script src="products.js?v=21"></script>
+    <script src="script.js?v=21"></script>
+    <script type="module" src="js/scroll.js?v=21"></script>
 </body>
 </html>

@@ -51,7 +51,7 @@ document.addEventListener('click', (event) => {
     if (!link) return;
     const url = new URL(link.href);
     if (url.pathname !== window.location.pathname || !url.hash) return;
-    const target = document.querySelector(url.hash);
+    const target = document.getElementById(url.hash.slice(1));
     if (!target) return;
     event.preventDefault();
     link.closest('dialog')?.close();

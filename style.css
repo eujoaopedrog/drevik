@@ -694,36 +694,14 @@ main,
     text-underline-offset: 4px;
 }
 
-.howto-chat {
+.howto-order {
     justify-self: end;
-    width: min(100%, 27rem);
+    width: min(100%, 30rem);
 }
 
-.chat-bubble {
-    position: relative;
-    padding: 1.4rem 1.5rem 1.6rem;
-    border-radius: 1.1rem 1.1rem 0 1.1rem;
-    background: var(--preto);
-    color: var(--osso);
-    line-height: 1.5;
-    font-variant-numeric: tabular-nums;
-}
-
-.chat-bubble::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    top: 100%;
-    border: 0.55rem solid transparent;
-    border-top-color: var(--preto);
-    border-right-color: var(--preto);
-}
-
-.howto-chat figcaption {
+.howto-order figcaption {
     margin-top: 0.75rem;
-    padding-right: 1.75rem;
     font-size: 0.9rem;
-    text-align: right;
     opacity: 0.7;
 }
 
@@ -2126,15 +2104,505 @@ a.cart-help {
     min-height: 52px;
 }
 
-.cart-checkout.is-disabled {
-    opacity: 0.4;
-    pointer-events: none;
+.cart-checkout[hidden] {
+    display: none;
 }
 
-.cart-wa-icon {
-    width: 1.15rem;
-    height: 1.15rem;
+.cart-checkout:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.cart-offline {
+    margin-top: 0.75rem;
+    font-size: 0.92rem;
+    text-align: center;
+}
+
+.cart-offline a {
+    text-underline-offset: 0.2em;
+}
+
+.pay-form {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.pay-fields {
+    display: grid;
+    align-content: start;
+    gap: 1.1rem;
+}
+
+.pay-field {
+    display: grid;
+    gap: 0.4rem;
+    font-size: 0.92rem;
+}
+
+.pay-field input {
+    width: 100%;
+}
+
+.pay-field input[aria-invalid="true"] {
+    border-color: var(--luz);
+}
+
+.pay-fields .cep-result {
+    margin: -0.6rem 0 0;
+}
+
+.pay-error {
+    margin: 0 0 0.75rem;
+    font-size: 0.92rem;
+    color: var(--luz);
+}
+
+.pay-error:empty {
+    display: none;
+}
+
+.pay-note {
+    margin: 0.85rem 0 0;
+    font-size: 0.875rem;
+    text-align: center;
+    color: rgba(236, 232, 223, 0.7);
+}
+
+.pay-note button {
+    padding: 0.35rem 0;
+    border: 0;
+    background: none;
+    color: var(--osso);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+}
+
+/* Pedido: etapas, peças e rastreio */
+.order-card {
+    display: grid;
+    gap: 1.4rem;
+    justify-items: start;
+    padding: clamp(1.4rem, 3vw, 2.25rem);
+    background: var(--preto);
+    color: var(--osso);
+}
+
+.order-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    width: 100%;
+}
+
+.order-head h3 {
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.order-status {
+    color: var(--luz);
+    font-weight: 600;
+}
+
+.order-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
+    width: 100%;
+    list-style: none;
+    font-size: 0.875rem;
+    line-height: 1.25;
+}
+
+.order-steps li {
+    padding-top: 0.6rem;
+    border-top: 3px solid rgba(236, 232, 223, 0.22);
+    color: rgba(236, 232, 223, 0.65);
+}
+
+.order-steps .is-done {
+    border-color: var(--luz);
+    color: var(--osso);
+}
+
+.order-steps [aria-current] {
+    font-weight: 600;
+}
+
+.order-items {
+    display: grid;
+    gap: 0.45rem;
+    width: 100%;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.order-items li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.order-items li > :last-child {
     flex: 0 0 auto;
+}
+
+.order-total {
+    margin-top: 0.35rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(236, 232, 223, 0.16);
+    font-weight: 600;
+}
+
+.shipping-list {
+    margin: 1rem 0;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.shipping-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid rgba(236, 232, 223, 0.16);
+}
+
+.shipping-list li > :last-child {
+    flex: 0 0 auto;
+}
+
+/* Página Meus pedidos */
+.orders-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 2rem clamp(2rem, 6vw, 7rem);
+    align-items: start;
+    min-height: 70svh;
+    padding-bottom: clamp(4rem, 8vw, 8rem);
+}
+
+.orders-page .help-title {
+    margin-bottom: 1rem;
+    font-size: clamp(2.6rem, 7.5vw, 8rem);
+    overflow-wrap: break-word;
+}
+
+.orders-head {
+    grid-column: 1 / -1;
+}
+
+.orders-head p {
+    max-width: 38rem;
+    font-size: 1.05rem;
+}
+
+#orders-list {
+    display: grid;
+    gap: 1rem;
+}
+
+#orders-list .order-card {
+    background: #171715;
+}
+
+#orders-list:empty {
+    display: none;
+}
+
+#orders-list:empty + .order-form {
+    grid-column: 1 / -1;
+    width: min(100%, 30rem);
+}
+
+.order-form {
+    display: grid;
+    gap: 1.1rem;
+}
+
+.order-form h2 {
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.order-form .btn {
+    justify-self: start;
+}
+
+/* Painel da loja */
+.panel-page {
+    display: grid;
+    gap: 1.5rem;
+    padding: 1.5rem var(--gutter) 4rem;
+}
+
+.panel-page > header,
+.panel-tools,
+#panel-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.panel-page h1 {
+    font-size: 1.8rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.panel-page [hidden],
+.account-page [hidden],
+.cart-summary > [hidden] {
+    display: none !important;
+}
+
+#panel-login {
+    display: grid;
+    gap: 1rem;
+    width: min(100%, 24rem);
+}
+
+.panel-page input,
+.panel-page select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid rgba(236, 232, 223, 0.4);
+    background: #171715;
+    color: var(--osso);
+    font: inherit;
+    font-size: 1rem;
+}
+
+.panel-page label {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.92rem;
+}
+
+.panel-tools > div {
+    display: flex;
+    gap: 1.25rem;
+}
+
+/* Minha conta */
+.pay-points {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
+    color: var(--osso);
+    cursor: pointer;
+}
+
+.pay-points input {
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--luz);
+}
+
+.account-page {
+    min-height: 75svh;
+    padding-bottom: clamp(4rem, 8vw, 8rem);
+}
+
+.account-page .help-title {
+    margin-bottom: 1rem;
+    font-size: clamp(2.6rem, 7.5vw, 8rem);
+    overflow-wrap: anywhere;
+}
+
+#account-notice {
+    max-width: 38rem;
+    font-size: 1.05rem;
+}
+
+#account-notice:not(:empty) {
+    margin-bottom: 2rem;
+}
+
+#account-guest {
+    display: grid;
+    gap: 1.75rem;
+    width: min(100%, 30rem);
+}
+
+.account-tabs {
+    display: flex;
+    gap: 1.5rem;
+}
+
+.account-tabs button,
+.link-btn {
+    min-height: 44px;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
+}
+
+.account-tabs button {
+    border-bottom: 2px solid transparent;
+    font-size: 1.15rem;
+    font-weight: 600;
+    opacity: 0.6;
+}
+
+.account-tabs [aria-pressed="true"] {
+    border-color: var(--luz);
+    opacity: 1;
+}
+
+.link-btn {
+    justify-self: start;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+}
+
+/* O botão do Google vem pronto, em fundo claro */
+#google-button {
+    min-height: 44px;
+    color-scheme: light;
+}
+
+.form-hint {
+    font-size: 0.9rem;
+    opacity: 0.75;
+}
+
+#account-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 3rem clamp(2rem, 6vw, 7rem);
+    align-items: start;
+    margin-top: 2rem;
+}
+
+#account-home h2 {
+    margin-bottom: 1.1rem;
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+#account-orders {
+    display: grid;
+    gap: 1rem;
+}
+
+#account-orders .order-card {
+    background: #171715;
+}
+
+.account-side {
+    display: grid;
+    gap: 3rem;
+}
+
+.points-total {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+}
+
+.points-total strong {
+    font-size: clamp(3.2rem, 6vw, 6rem);
+    font-weight: 600;
+    font-stretch: 125%;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--luz);
+    font-variant-numeric: tabular-nums;
+}
+
+.points-bar {
+    height: 3px;
+    margin: 1rem 0;
+    background: rgba(236, 232, 223, 0.22);
+}
+
+.points-bar span {
+    display: block;
+    height: 100%;
+    background: var(--luz);
+}
+
+.account-leave {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+}
+
+@media (max-width: 768px) {
+    #account-home {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Ordem no celular: pontos, histórico e só depois os dados */
+    .account-side {
+        display: contents;
+    }
+
+    .account-side > :first-child {
+        order: -1;
+    }
+}
+
+#panel-orders {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.panel-order {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1.25rem 2rem;
+    padding: 1.25rem;
+    background: #171715;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.panel-order input,
+.panel-order select {
+    background: var(--preto);
+}
+
+.panel-order h2 {
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.panel-order ul {
+    list-style: none;
+}
+
+.panel-order address {
+    font-style: normal;
+}
+
+.panel-order form {
+    display: grid;
+    gap: 0.75rem;
+}
+
+@media (max-width: 768px) {
+    .orders-page {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .cart-trust {
@@ -2710,7 +3178,7 @@ a.cart-help {
         font-size: 9.4vw;
     }
 
-    .howto-chat {
+    .howto-order {
         justify-self: start;
     }
 

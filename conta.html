@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Sua conta na DREVIK: pedidos, entrega e pontos.">
+    <meta name="theme-color" content="#0b0b0a">
+    <title>Minha conta | DREVIK</title>
+    <meta name="robots" content="noindex">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="DREVIK">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:title" content="Minha conta | DREVIK">
+    <meta property="og:description" content="Sua conta na DREVIK: pedidos, entrega e pontos.">
+    <meta property="og:image" content="https://drevik.com.br/img/og/drevik.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=21">
+    <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
+    <script type="speculationrules">
+    { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
+    </script>
+</head>
+<body data-page="help">
+
+    <a class="skip-link" href="#main">Pular para o conteúdo</a>
+
+    <header class="site-header" id="header">
+        <a href="index.html" class="logo" aria-label="DREVIK, página inicial"><span class="logo-mark" aria-hidden="true"></span></a>
+        <nav class="nav-links" aria-label="Principal">
+            <a href="shop.html">Coleção</a>
+            <a href="index.html#manifesto">Manifesto</a>
+            <a href="index.html#como-comprar">Como comprar</a>
+            <a href="pedidos.html">Meus pedidos</a>
+        </nav>
+        <div class="nav-actions">
+            <button type="button" class="nav-btn nav-btn-desktop" id="search-toggle">Buscar</button>
+            <a class="nav-btn nav-btn-desktop" href="conta.html">Conta</a>
+            <button type="button" class="nav-btn nav-btn-desktop" id="saved-toggle">Salvas <span class="nav-count" id="saved-count">0</span></button>
+            <button type="button" class="nav-btn nav-btn-bag" id="cart-toggle">Sacola <span class="nav-count" id="cart-count">0</span></button>
+            <button type="button" class="nav-btn nav-btn-menu" id="menu-toggle">Menu</button>
+        </div>
+    </header>
+
+    <main id="main" class="help-page">
+        <div class="account-page" id="account-page" aria-busy="true">
+            <h1 class="display help-title" id="account-title">Minha conta</h1>
+            <p id="account-notice" role="status"></p>
+
+            <section id="account-guest" aria-label="Entrar ou criar conta" hidden>
+                <div id="google-box" hidden>
+                    <div id="google-button"></div>
+                </div>
+                <div class="account-tabs">
+                    <button type="button" data-show="entrar" aria-pressed="true">Entrar</button>
+                    <button type="button" data-show="cadastrar" aria-pressed="false">Criar conta</button>
+                </div>
+                <form class="order-form" id="login-form" data-form="entrar">
+                <label class="pay-field"><span>E-mail, CPF ou telefone</span>
+                    <input class="cep-input" name="login" autocomplete="username" maxlength="120" required></label>
+                <label class="pay-field"><span>Senha</span>
+                    <input class="cep-input" name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+                    <p class="pay-error" role="alert"></p>
+                    <button type="submit" class="btn btn-primary">Entrar</button>
+                    <button type="button" class="link-btn" data-show="senha">Esqueci a senha</button>
+                </form>
+                <form class="order-form" id="signup-form" data-form="cadastrar" hidden>
+                <label class="pay-field"><span>Nome completo</span>
+                    <input class="cep-input" name="name" autocomplete="name" maxlength="80" required></label>
+                <label class="pay-field"><span>E-mail</span>
+                    <input class="cep-input" name="email" type="email" autocomplete="email" maxlength="120" required></label>
+                <label class="pay-field"><span>Telefone com DDD</span>
+                    <input class="cep-input" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" placeholder="(00) 00000-0000" required></label>
+                <label class="pay-field"><span>CPF (opcional, para entrar com ele)</span>
+                    <input class="cep-input" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00"></label>
+                <label class="pay-field"><span>Senha, com 8 caracteres ou mais</span>
+                    <input class="cep-input" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+                    <p class="form-hint">Ao criar a conta, você concorda com o <a href="ajuda.html#privacidade">uso dos seus dados</a> para entregar pedidos e somar pontos.</p>
+                    <p class="pay-error" role="alert"></p>
+                    <button type="submit" class="btn btn-primary">Criar conta</button>
+                </form>
+                <form class="order-form" id="reset-form" data-form="senha" hidden>
+                    <h2>Recuperar a senha</h2>
+                <label class="pay-field"><span>E-mail, CPF ou telefone da conta</span>
+                    <input class="cep-input" name="login" autocomplete="username" maxlength="120" required></label>
+                    <p class="pay-error" role="alert"></p>
+                    <button type="submit" class="btn btn-primary">Enviar link</button>
+                    <button type="button" class="link-btn" data-show="entrar">Voltar</button>
+                </form>
+            </section>
+
+            <div id="account-home" hidden>
+                <section aria-labelledby="orders-heading">
+                    <h2 id="orders-heading">Histórico de pedidos</h2>
+                    <div id="account-orders"></div>
+                </section>
+                <div class="account-side">
+                    <section aria-label="Pontos de fidelidade">
+                        <p class="points-total"><strong id="points-total">0</strong> pontos</p>
+                        <div class="points-bar" aria-hidden="true"><span id="points-bar"></span></div>
+                        <p id="points-text"></p>
+                        <p class="form-hint"><a href="ajuda.html#pontos">Como funcionam os pontos</a></p>
+                    </section>
+                    <section>
+                        <h2>Seus dados</h2>
+                        <form class="order-form" id="profile-form">
+                            <p id="profile-email"></p>
+                <label class="pay-field"><span>Nome completo</span>
+                    <input class="cep-input" name="name" autocomplete="name" maxlength="80" required></label>
+                <label class="pay-field"><span>Telefone com DDD</span>
+                    <input class="cep-input" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16"></label>
+                <label class="pay-field"><span>CPF</span>
+                    <input class="cep-input" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14"></label>
+                            <p class="pay-error" role="alert"></p>
+                            <button type="submit" class="btn">Salvar dados</button>
+                        </form>
+                    </section>
+                    <section>
+                        <h2>Comprou sem entrar?</h2>
+                        <form class="order-form" id="claim-form">
+                <label class="pay-field"><span>Código do pedido</span>
+                    <input class="cep-input" name="code" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="DRV-000000" required></label>
+                <label class="pay-field"><span>WhatsApp usado na compra</span>
+                    <input class="cep-input" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" required></label>
+                            <p class="pay-error" role="alert"></p>
+                            <button type="submit" class="btn">Adicionar à conta</button>
+                        </form>
+                    </section>
+                    <div class="account-leave">
+                        <button type="button" class="link-btn" id="account-leave">Sair</button>
+                        <button type="button" class="link-btn" id="account-leave-all">Sair de todos os aparelhos</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="site-footer" id="contact">
+        <div class="footer-columns">
+            <nav aria-label="Loja">
+                <h2 class="label">Loja</h2>
+                <a href="shop.html">Coleção</a>
+                <a href="index.html#manifesto">Manifesto</a>
+                <a href="index.html#como-comprar">Como comprar</a>
+            </nav>
+            <nav aria-label="Atendimento">
+                <h2 class="label">Atendimento</h2>
+                <a href="https://wa.me/554199463742" data-wa="Olá, DREVIK! Tenho uma dúvida." target="_blank" rel="noopener">Suporte no WhatsApp</a>
+                <a href="conta.html">Minha conta</a>
+                <a href="pedidos.html">Meus pedidos</a>
+                <a href="ajuda.html">Dúvidas</a>
+                <a href="ajuda.html#trocas">Trocas e devoluções</a>
+                <a href="ajuda.html#privacidade">Privacidade</a>
+                <a href="mailto:contato@drevik.com">contato@drevik.com</a>
+            </nav>
+            <div>
+                <h2 class="label">Compra</h2>
+                <p>Pix, Visa, Master, Elo e boleto</p>
+                <p>Até 6x sem juros</p>
+                <p>Frete grátis acima de R$ 299</p>
+            </div>
+        </div>
+        <p class="footer-wordmark" aria-hidden="true">DREVIK</p>
+        <p class="footer-legal">&copy; 2026 DREVIK. Todos os direitos reservados.</p>
+    </footer>
+
+    <script src="products.js?v=21"></script>
+    <script src="script.js?v=21"></script>
+    <script type="module" src="js/scroll.js?v=21"></script>
+    <script type="module" src="js/conta.js?v=21"></script>
+</body>
+</html>

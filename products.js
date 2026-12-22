@@ -1,6 +1,43 @@
 // =========================================
 // BANCO DE DADOS DE PRODUTOS - DREVIK
 // =========================================
+// Regras de venda, usadas pela sacola e pela cobrança (functions/api/pagamento.js)
+const STORE = {
+    // Frete grátis a partir deste valor em peças
+    freeShippingMin: 299,
+    maxInstallments: 6,
+    // Fidelidade: cada real em peças vale pontos, e cada bloco de pontos vira desconto.
+    // O desconto nunca passa de "maxShare" do valor das peças.
+    loyalty: { pointsPerReal: 1, pointsBlock: 100, blockValue: 5, maxShare: 0.5 }
+};
+
+// Desconto que um saldo de pontos dá em um valor de peças
+const findDiscount = (points, subtotal) => {
+    const { pointsBlock, blockValue, maxShare } = STORE.loyalty;
+    const blocks = Math.max(0, Math.min(Math.floor(points / pointsBlock), Math.floor(subtotal * maxShare / blockValue)));
+    return { points: blocks * pointsBlock, value: blocks * blockValue };
+};
+
+// Frete por região, em reais. Para mudar um valor, basta editar o "price".
+// "ceps" usa os cinco primeiros números do CEP.
+const SHIPPING_ZONES = [
+    { name: 'Curitiba', price: 20, ceps: [[80000, 82999]] },
+    { name: 'região de Curitiba', price: 25, ceps: [[83000, 83849]] },
+    { name: 'Paraná', price: 30, ceps: [[83850, 87999]] },
+    { name: 'Santa Catarina, Rio Grande do Sul e São Paulo', price: 35, ceps: [[1000, 19999], [88000, 99999]] },
+    { name: 'Rio de Janeiro, Minas Gerais e Espírito Santo', price: 40, ceps: [[20000, 39999]] },
+    { name: 'Centro-Oeste', price: 45, ceps: [[70000, 76799], [78000, 78899], [79000, 79999]] },
+    { name: 'Nordeste', price: 50, ceps: [[40000, 65999]] },
+    { name: 'Norte', price: 60, ceps: [[66000, 69999], [76800, 77999], [78900, 78999]] }
+];
+
+const findShipping = (cep) => {
+    const digits = String(cep ?? '').replace(/\D/g, '');
+    if (digits.length !== 8) return null;
+    const area = Number(digits.slice(0, 5));
+    return SHIPPING_ZONES.find(({ ceps }) => ceps.some(([from, to]) => area >= from && area <= to)) || null;
+};
+
 // Medidas em centímetros, por modelagem. Cada peça só mostra os tamanhos que vende.
 // Modelagem sem tabela aqui continua tirando a dúvida de tamanho pelo WhatsApp.
 const SIZE_GUIDE = {
@@ -168,3 +205,6 @@ const PRODUCTS = [
         details: ['Modelagem regular', 'Base off white', 'Estampa gráfica de inspiração grega']
     }
 ];
+
+// A cobrança no servidor lê os preços daqui
+globalThis.DREVIK_CATALOG = { products: PRODUCTS, store: STORE, findShipping, findDiscount };
