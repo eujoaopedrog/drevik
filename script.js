@@ -235,17 +235,22 @@ const applyWhatsappLinks = (root = document) => {
 // =========================================
 const sideLabel = (side) => side === 'frente' ? 'Ver frente' : 'Ver costas';
 
+// Versão de 560px das fotos da coleção; a tela escolhe qual precisa
+const smallPhoto = (src) => src.replace('/colecao/', '/colecao/560/');
+const CARD_SIZES = '(max-width: 768px) 68vw, (max-width: 1024px) 50vw, 34vw';
+const photoSet = (src) => `src="${smallPhoto(src)}" srcset="${smallPhoto(src)} 560w, ${src} 1000w" sizes="${CARD_SIZES}"`;
+
 const viraHTML = (product, options = {}) => {
     const printSide = product.printSide;
     const otherSide = printSide === 'costas' ? 'frente' : 'costas';
     const printImage = product.images[printSide];
     const otherImage = product.images[otherSide];
-    const loading = options.eager ? '' : 'loading="lazy"';
+    const loading = options.eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"';
 
     return `
         <div class="vira" data-vira data-other="${otherSide}" data-print="${printSide}">
-            <img class="vira-face" style="view-transition-name: tee-${product.slug}" src="${printImage.src}" alt="${printImage.alt}" ${loading}>
-            <img class="vira-face vira-face-back" src="${otherImage.src}" alt="" ${loading}>
+            <img class="vira-face" style="view-transition-name: tee-${product.slug}" ${photoSet(printImage.src)} alt="${printImage.alt}" ${loading}>
+            <img class="vira-face vira-face-back" ${photoSet(otherImage.src)} alt="" loading="lazy" decoding="async">
             <a class="vira-hit" href="product.html?id=${product.id}" tabindex="-1" aria-hidden="true"></a>
             <button type="button" class="vira-btn" aria-label="${sideLabel(otherSide)} da ${product.name}">${sideLabel(otherSide)}</button>
         </div>
@@ -282,26 +287,49 @@ document.addEventListener('pointerout', (e) => {
 });
 
 // =========================================
+// TAMANHO DIRETO: um toque no tamanho coloca a peça na sacola
+// =========================================
+const sizePickHTML = (product) => product.isSoldOut ? '' : `
+    <div class="size-pick" role="group" aria-label="Tamanhos da ${product.name}">
+        <p>Toque no seu tamanho para pôr na sacola</p>
+        <div>
+            ${product.sizes.map(size => {
+                const out = product.sizesOutOfStock.includes(size);
+                return `<button type="button" data-pick="${product.id}" data-pick-size="${size}" ${out ? 'disabled' : ''}
+                    aria-label="${out ? `${size}, esgotado` : `Pôr ${product.name} tamanho ${size} na sacola`}">${size}</button>`;
+            }).join('')}
+        </div>
+    </div>
+`;
+
+document.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-pick]');
+    if (!button) return;
+    const product = findProduct(button.dataset.pick);
+    if (!product) return;
+    addToCart(product, product.colors[0].name, button.dataset.pickSize);
+    openCart();
+});
+
+// =========================================
 // CARD DE PRODUTO (coleção, relacionados)
 // =========================================
-const productCardHTML = (product) => {
+const productCardHTML = (product, options) => {
     const isSaved = getWishlist().includes(product.id);
-    const stepNumber = PRODUCTS.indexOf(product) + 1;
 
     return `
         <article class="product-card">
-            ${viraHTML(product)}
+            ${viraHTML(product, options)}
             <button type="button" class="save-btn ${isSaved ? 'active' : ''}" data-save="${product.id}"
                     aria-pressed="${isSaved}" aria-label="Salvar ${product.name}">${HEART_ICON}</button>
             ${product.isSoldOut ? '<span class="card-badge">Esgotado</span>' : ''}
             <div class="card-info">
-                <span class="card-step">Etapa ${stepNumber} · ${product.step}</span>
                 <h3><a href="product.html?id=${product.id}">${product.name}</a></h3>
                 <p class="card-price">
                     ${product.oldPrice ? `<s>${formatPrice(product.oldPrice)}</s>` : ''}
                     ${formatPrice(product.price)}
                 </p>
-                ${product.isSoldOut ? '' : `<button type="button" class="quick-btn" data-quick="${product.id}" aria-label="Comprar ${product.name}">Comprar</button>`}
+                ${sizePickHTML(product)}
             </div>
         </article>
     `;
@@ -355,7 +383,7 @@ const renderSaved = () => {
         container.innerHTML = products.map(product => `
             <div class="line-item">
                 <a class="line-item-img" href="product.html?id=${product.id}" tabindex="-1" aria-hidden="true">
-                    <img src="${product.images[product.printSide].src}" alt="">
+                    <img src="${smallPhoto(product.images[product.printSide].src)}" alt="">
                 </a>
                 <div class="line-item-info">
                     <h3><a href="product.html?id=${product.id}">${product.name}</a></h3>
@@ -516,19 +544,19 @@ noteInput.addEventListener('input', () => {
     refreshOrderLink();
 });
 
-const buildOrderMessage = (lines) => {
+const buildOrderMessage = (lines, { code = getOrderCode(), personal = true } = {}) => {
     const { available, subtotal, freeShipping } = summarizeCart(lines);
-    const note = noteInput.value.trim();
+    const note = personal ? noteInput.value.trim() : '';
     const items = available.map(({ quantity, product, color, size }, i) => [
         `${i + 1}. *${product.name}*`,
-        `   Tamanho ${size}${color ? ` · ${color}` : ''} · ${quantity} un.`,
+        `   Tamanho ${size}${color ? `, ${color}` : ''}, ${quantity} un.`,
         `   ${formatPrice(product.price * quantity)}${quantity > 1 ? ` (${formatPrice(product.price)} cada)` : ''}`
     ].join('\n'));
 
     return [
         'Olá, DREVIK! Quero fazer este pedido:',
         '',
-        `*Pedido ${getOrderCode()}*`,
+        `*Pedido ${code}*`,
         '',
         items.join('\n\n'),
         '',
@@ -536,7 +564,7 @@ const buildOrderMessage = (lines) => {
         `Frete: ${freeShipping ? 'grátis' : 'a combinar'}`,
         `*Total: ${formatPrice(subtotal)}*${freeShipping ? '' : ' + frete'}`,
         `Pagamento: Pix, boleto ou cartão em até ${MAX_INSTALLMENTS}x sem juros`,
-        ...(delivery ? ['', `Entrega: CEP ${delivery.cep}${delivery.address ? ` (${delivery.address})` : ''}`] : []),
+        ...(delivery && personal ? ['', `Entrega: CEP ${delivery.cep}${delivery.address ? ` (${delivery.address})` : ''}`] : []),
         ...(note ? ['', `Observação: ${note}`] : []),
         '',
         'Pode confirmar a disponibilidade?'
@@ -561,7 +589,7 @@ const lineItemHTML = (line) => {
     return `
         <li class="line-item${available ? '' : ' is-unavailable'}${lineKey(line) === highlightKey ? ' is-new' : ''}" data-index="${index}">
             <a class="line-item-img" href="${url}" tabindex="-1" aria-hidden="true">
-                <img src="${product.images[product.printSide].src}" alt="" loading="lazy">
+                <img src="${smallPhoto(product.images[product.printSide].src)}" alt="" loading="lazy">
             </a>
             <div class="line-item-info">
                 <div class="line-item-top">
@@ -606,7 +634,7 @@ const suggestionHTML = (products, title) => `
     <p class="label">${title}</p>
     ${products.map(p => `
         <button type="button" class="suggest-item" data-quick="${p.id}" aria-label="Comprar ${p.name}">
-            <img src="${p.images[p.printSide].src}" alt="">
+            <img src="${smallPhoto(p.images[p.printSide].src)}" alt="">
             <span><strong>${p.name}</strong>${formatPrice(p.price)}</span>
             <span class="suggest-add" aria-hidden="true">+</span>
         </button>
@@ -886,7 +914,7 @@ const openQuickBuy = (productId) => {
             </details>
         ` : ''}
         <button type="button" class="btn btn-primary btn-block" id="quick-add" disabled>Escolha um tamanho</button>
-        <a class="quick-more" href="product.html?id=${product.id}">Ver detalhes e girar em 3D <span aria-hidden="true">→</span></a>
+        <a class="quick-more" href="product.html?id=${product.id}">Ver fotos, medidas e a história</a>
     `;
 
     let size = null;
@@ -955,7 +983,7 @@ searchInput.addEventListener('input', (e) => {
 
     searchResults.innerHTML = matches.map(p => `
         <a href="product.html?id=${p.id}" class="search-result">
-            <img src="${p.images[p.printSide].src}" alt="">
+            <img src="${smallPhoto(p.images[p.printSide].src)}" alt="">
             <span class="search-result-name">${p.name}</span>
             <span class="search-result-price">${formatPrice(p.price)}</span>
         </a>
@@ -976,51 +1004,55 @@ $('#menu-saved').addEventListener('click', openSaved);
 const routeStages = $('#route-stages');
 if (routeStages) {
     routeStages.innerHTML = PRODUCTS.map((product, i) => {
-        const tone = product.colors[0].name === 'Preto' ? 'tone-dark' : 'tone-light';
         const photo = product.images[product.printSide];
+        const { cx, cy } = product.print;
         return `
-            <article class="chapter ${tone}" id="etapa-${i + 1}">
+            <article class="chapter" id="etapa-${i + 1}" data-tone="${product.colors[0].name === 'Preto' ? 'dark' : 'light'}" aria-labelledby="etapa-${i + 1}-titulo">
                 <div class="chapter-pin">
-                    <div class="chapter-stage" aria-hidden="true">
-                        <div class="art-slot"><img class="chapter-art" src="${product.ink}" alt="" loading="lazy"></div>
+                    <div class="chapter-stage" aria-hidden="true"><div class="art-slot"></div></div>
+                    <div class="scene" style="background: ${product.studio.backdrop}">
+                        <img class="scene-photo" src="${photo.src}" alt="${photo.alt}" loading="lazy" decoding="async"
+                             style="aspect-ratio: ${product.studio.ratio}; transform-origin: ${cx * 100}% ${cy * 100}%; --fade: ${product.studio.fade}">
                     </div>
-                    <div class="chapter-side chapter-side-left">
-                        <p class="label">Etapa ${i + 1} de ${PRODUCTS.length}</p>
-                        <p class="script chapter-tagline">${product.tagline}</p>
+                    <div class="scene-info" style="--studio: ${product.studio.floor}">
+                        <h2 class="display scene-verb" id="etapa-${i + 1}-titulo">${product.step}</h2>
+                        <p class="scene-story">${product.story}</p>
+                        <div class="scene-buy">
+                            <div class="scene-product">
+                                <a href="product.html?id=${product.id}">${product.name}</a>
+                                <p>${product.oldPrice ? `<s>${formatPrice(product.oldPrice)}</s> ` : ''}${formatPrice(product.price)}</p>
+                            </div>
+                            ${sizePickHTML(product)}
+                            <a class="scene-more" href="product.html?id=${product.id}">Ver fotos e medidas</a>
+                        </div>
                     </div>
-                    <div class="chapter-side chapter-side-right">
-                        <p class="chapter-story">${product.story}</p>
-                        <a class="chip" href="product.html?id=${product.id}">
-                            <img src="${photo.src}" alt="${photo.alt}" loading="lazy">
-                            <span class="chip-text">
-                                <strong>${product.name}</strong>
-                                <span>${formatPrice(product.price)}</span>
-                                <span class="chip-cta">Ver a peça <span aria-hidden="true">→</span></span>
-                            </span>
-                        </a>
-                        <button type="button" class="btn btn-primary chapter-buy" data-quick="${product.id}" aria-label="Comprar ${product.name}">Comprar</button>
-                    </div>
-                    <h3 class="chapter-verb">${product.step}</h3>
                 </div>
             </article>
         `;
     }).join('');
 }
 
+window.DREVIK_PRINTS = PRODUCTS;
+
 const journeyNav = $('#journey-nav');
 if (journeyNav) {
     journeyNav.innerHTML = `
         <ol>
             ${PRODUCTS.map((product, i) => `
-                <li><a href="#etapa-${i + 1}" data-step="${i}"><span class="journey-number">${i + 1}</span><span class="journey-name">${product.step}</span></a></li>
+                <li><a href="#etapa-${i + 1}" data-step="${i}"><span class="journey-bar"><span></span></span><span class="journey-name">${product.step}</span></a></li>
             `).join('')}
         </ol>
-        <a class="journey-skip" href="#colecao">Pular para a coleção <span aria-hidden="true">→</span></a>
     `;
 }
 
-const railTrack = $('#rail-products');
-if (railTrack) railTrack.innerHTML = PRODUCTS.map(productCardHTML).join('');
+// O exemplo em "como comprar" é a mensagem de verdade que a sacola escreve
+const chatExample = $('#chat-example');
+if (chatExample) {
+    const example = [PRODUCTS[0], PRODUCTS[1]].map(product => ({ product, quantity: 1, color: product.colors[0].name, size: 'G' }));
+    chatExample.innerHTML = buildOrderMessage(example, { code: 'DRV-7K2M', personal: false })
+        .replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+}
 
 // =========================================
 // COLEÇÃO (shop.html)
@@ -1053,7 +1085,7 @@ if (shopGrid) {
 
         shopResults.textContent = `${filtered.length} ${filtered.length === 1 ? 'peça' : 'peças'}`;
         shopGrid.innerHTML = filtered.length
-            ? filtered.map(productCardHTML).join('')
+            ? filtered.map((product, i) => productCardHTML(product, { eager: i < 2 })).join('')
             : '<p class="shop-empty">Nenhuma peça nesse filtro. Toque em "Todas" para ver a coleção inteira.</p>';
     };
 
@@ -1130,10 +1162,10 @@ if (productLayout) {
             product.images[otherSide],
             product.images[`${product.printSide}Flat`],
             product.images[`${otherSide}Flat`]
-        ];
+            // Mesmas fotos, todas em 4:5: a pessoa e a peça aparecem inteiras no quadro
+        ].map(image => ({ ...image, src: image.src.replace('/colecao/', '/galeria/') }));
         // Fundo oposto à cor da peça: preta sobre claro, off white sobre escuro
         document.documentElement.dataset.tone = colors0IsDark(product) ? 'light' : 'dark';
-        const stepNumber = PRODUCTS.indexOf(product) + 1;
         const colors = product.colors;
         const isSaved = getWishlist().includes(product.id);
         const installment = formatPrice(product.price / MAX_INSTALLMENTS);
@@ -1144,21 +1176,24 @@ if (productLayout) {
             : `Olá, DREVIK! Quais são as medidas da ${product.name}? Quero escolher o tamanho certo.`;
 
         productLayout.innerHTML = `
-            <div class="tee-column">
-                <div class="tee-stage" id="tee-stage" tabindex="0"
-                     aria-label="${product.name} em 3D. Arraste ou use as setas esquerda e direita para girar.">
-                    <img class="tee-fallback" style="view-transition-name: tee-${product.slug}" src="${product.images[product.printSide].src}" alt="${product.images[product.printSide].alt}">
-                    <p class="tee-hint" aria-hidden="true">Arraste para girar</p>
+            <div class="gallery" role="group" aria-label="Fotos da ${product.name}">
+                <div class="gallery-stage" id="photo-strip" tabindex="0" aria-label="Foto da peça. Deslize ou use as setas para trocar.">
+                    ${gallery.map((image, i) => `
+                        <button type="button" class="photo-open" data-photo="${i}" tabindex="-1" aria-label="Ampliar: ${image.alt}">
+                            <img ${i === 0 ? `style="view-transition-name: tee-${product.slug}" fetchpriority="high"` : 'loading="lazy" decoding="async"'} src="${image.src}" alt="" width="1000" height="1250" draggable="false">
+                        </button>
+                    `).join('')}
                 </div>
-                <div class="tee-controls" role="group" aria-label="Lado da camiseta">
-                    <button type="button" class="tee-side" data-tee-side="frente" aria-pressed="false">Frente</button>
-                    <button type="button" class="tee-side" data-tee-side="costas" aria-pressed="false">Costas</button>
-                    <button type="button" class="tee-side" id="tee-zoom" aria-pressed="false">Aproximar</button>
+                <div class="gallery-thumbs" id="photo-thumbs">
+                    ${gallery.map((image, i) => `
+                        <button type="button" data-thumb="${i}" aria-current="${i === 0}" aria-label="Mostrar: ${image.alt}">
+                            <img src="${image.src.replace('/galeria/', '/galeria/160/')}" alt="" width="160" height="200">
+                        </button>
+                    `).join('')}
                 </div>
             </div>
 
             <div class="product-details">
-                <p class="label">Etapa ${stepNumber} de ${PRODUCTS.length} · ${product.step}</p>
                 <h1 class="product-name">${product.name}</h1>
                 <p class="script product-tagline">${product.tagline}</p>
 
@@ -1198,17 +1233,18 @@ if (productLayout) {
                             return `<button type="button" class="size-btn" data-size="${size}" aria-pressed="false" ${outOfStock ? `disabled aria-label="${size}, esgotado"` : ''}>${size}</button>`;
                         }).join('')}
                     </div>
+                    <p class="size-fit" id="size-fit" aria-live="polite"></p>
                     <p class="size-error" id="size-error" role="alert"></p>
                     ${product.sizesOutOfStock.length ? `<p class="size-note">${product.sizesOutOfStock.join(', ')} esgotado. <a href="${whatsappUrl(`Olá, DREVIK! Quero saber quando a ${product.name} volta no tamanho ${product.sizesOutOfStock.join(', ')}.`)}" target="_blank" rel="noopener">Avisar quando voltar</a></p>` : ''}
                 </fieldset>
 
                 <div class="product-actions" id="product-actions">
-                    <button type="button" class="btn btn-primary btn-block" id="btn-buy-now" ${product.isSoldOut ? 'disabled' : ''}>${product.isSoldOut ? 'Esgotado' : 'Pedir no WhatsApp'}</button>
                     <div class="product-actions-row">
-                        <button type="button" class="btn btn-block" id="btn-add-cart" ${product.isSoldOut ? 'disabled' : ''}>Colocar na sacola</button>
+                        <button type="button" class="btn btn-primary btn-block" id="btn-add-cart" ${product.isSoldOut ? 'disabled' : ''}>${product.isSoldOut ? 'Esgotado' : 'Colocar na sacola'}</button>
                         <button type="button" class="save-btn save-btn-inline ${isSaved ? 'active' : ''}" data-save="${product.id}"
                                 aria-pressed="${isSaved}" aria-label="Salvar ${product.name}">${HEART_ICON}</button>
                     </div>
+                    ${product.isSoldOut ? '' : '<button type="button" class="btn btn-block" id="btn-buy-now">Pedir só esta no WhatsApp</button>'}
                     <ul class="product-hints">
                         <li>O pedido abre uma mensagem pronta. Pagamento e frete são combinados por lá.</li>
                         ${pairForFreeShipping ? '<li>Levando duas peças, o frete sai grátis.</li>' : ''}
@@ -1216,18 +1252,20 @@ if (productLayout) {
                     <button type="button" class="share-btn" id="share-product">Compartilhar esta peça</button>
                 </div>
 
-                <details class="product-desc" ${window.innerWidth > 1024 ? 'open' : ''}>
-                    <summary>A história da estampa</summary>
-                    ${product.description.map(paragraph => `<p>${paragraph}</p>`).join('')}
-                </details>
-                <details class="product-desc">
-                    <summary>Detalhes da peça</summary>
-                    <ul>${product.details.map(d => `<li>${d}</li>`).join('')}</ul>
-                </details>
             </div>
         `;
 
-        window.DREVIK_PRODUCT = product;
+        // A história aparece sobre o tecido da própria peça, com a estampa em tamanho grande
+        productLayout.insertAdjacentHTML('afterend', `
+            <section class="story ${colors0IsDark(product) ? 'story-dark' : 'story-light'}" aria-labelledby="story-title">
+                <img class="story-art" src="${product.ink}" alt="Estampa da ${product.name}" loading="lazy">
+                <div class="story-text">
+                    <h2 class="display" id="story-title">${product.step}</h2>
+                    ${product.description.map(paragraph => `<p>${paragraph}</p>`).join('')}
+                    <ul>${product.details.map(d => `<li>${d}</li>`).join('')}</ul>
+                </div>
+            </section>
+        `);
 
         // === Compartilhar ===
         // O link leva à página curta da peça, que traz a foto e o nome na prévia das conversas
@@ -1285,11 +1323,15 @@ if (productLayout) {
                 });
                 selectedSize = btn.dataset.size;
                 markGuideSize(sizeBody, selectedSize);
+                const fit = SIZE_GUIDE[product.category]?.sizes[selectedSize];
+                $('#size-fit').textContent = fit
+                    ? `${selectedSize}: ${fit.largura} cm de largura, ${fit.altura} cm de altura, manga de ${fit.manga} cm.`
+                    : '';
                 sizeGroup.classList.remove('has-error');
                 sizeError.textContent = '';
                 buyBarBtn.textContent = `Colocar ${selectedSize} na sacola`;
                 if (!product.isSoldOut) {
-                    $('#btn-buy-now').textContent = `Pedir ${selectedSize} no WhatsApp`;
+                    $('#btn-buy-now').textContent = `Pedir só esta, tamanho ${selectedSize}, no WhatsApp`;
                     $('#btn-add-cart').textContent = `Colocar ${selectedSize} na sacola`;
                 }
             });
@@ -1336,13 +1378,25 @@ if (productLayout) {
 
         // === Segue o percurso: próximas etapas, em ordem ===
         const relatedSection = $('#related-section');
-        $('#photo-strip').innerHTML = gallery.map((image, i) => `
-            <figure class="embla-slide">
-                <button type="button" class="photo-open" data-photo="${i}" aria-label="Ampliar: ${image.alt}">
-                    <img src="${image.src}" alt="" loading="lazy" draggable="false">
-                </button>
-            </figure>
-        `).join('');
+        const stage = $('#photo-strip');
+        const thumbs = $$('[data-thumb]');
+        const currentPhoto = () => Math.round(stage.scrollLeft / stage.clientWidth);
+        const goToPhoto = (index) => {
+            const target = Math.min(Math.max(index, 0), gallery.length - 1);
+            const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            stage.scrollTo({ left: target * stage.clientWidth, behavior: calm ? 'auto' : 'smooth' });
+        };
+        thumbs.forEach((thumb, i) => thumb.addEventListener('click', () => goToPhoto(i)));
+        stage.addEventListener('scroll', () => {
+            thumbs.forEach((thumb, i) => thumb.setAttribute('aria-current', String(i === currentPhoto())));
+        }, { passive: true });
+        stage.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                goToPhoto(currentPhoto() + (event.key === 'ArrowRight' ? 1 : -1));
+            }
+            if (event.key === 'Enter' && event.target === stage) stage.children[currentPhoto()].click();
+        });
 
         const photoPanel = $('#photo-panel');
         const photoImage = $('#photo-image');
@@ -1354,14 +1408,9 @@ if (productLayout) {
             $('#photo-counter').textContent = `Foto ${photoIndex + 1} de ${gallery.length}`;
         };
 
-        // Arrastar a faixa não pode abrir a foto
-        let pressX = 0;
-        $('#photo-strip').addEventListener('pointerdown', (event) => {
-            pressX = event.clientX;
-        });
         $('#photo-strip').addEventListener('click', (event) => {
             const button = event.target.closest('[data-photo]');
-            if (!button || Math.abs(event.clientX - pressX) > 6) return;
+            if (!button) return;
             showPhoto(Number(button.dataset.photo));
             openPanel(photoPanel);
         });
@@ -1376,9 +1425,23 @@ if (productLayout) {
         const related = [...PRODUCTS.slice(position + 1), ...PRODUCTS.slice(0, position)];
 
         relatedSection.hidden = false;
-        $('#related-grid').innerHTML = related.map(productCardHTML).join('');
+        $('#related-grid').innerHTML = related.map(product => productCardHTML(product)).join('');
     }
 }
+
+// =========================================
+// CABEÇALHO: sai da frente ao descer e volta ao subir
+// =========================================
+const siteHeader = $('#header');
+let lastScroll = window.scrollY;
+window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if (Math.abs(y - lastScroll) < 6) return;
+    const away = y > lastScroll && y > 80;
+    siteHeader.classList.toggle('is-solid', y > 80);
+    document.documentElement.classList.toggle('header-away', away);
+    lastScroll = y;
+}, { passive: true });
 
 // =========================================
 // INIT

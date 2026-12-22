@@ -1,0 +1,73 @@
+// =========================================
+// DREVIK — ROLAGEM E MOVIMENTO LEVE (todas as páginas)
+// Rolagem suave no mouse, títulos que inclinam com a velocidade e entrada da
+// grade. No toque o navegador já rola bem sozinho, então nada disso é baixado.
+// =========================================
+export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hasMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+export let lenis = null;
+
+if (!reducedMotion && hasMouse) {
+    try {
+        const { default: Lenis } = await import('https://cdn.jsdelivr.net/npm/lenis@1.3.4/dist/lenis.mjs');
+        lenis = new Lenis({ lerp: 0.11, wheelMultiplier: 1 });
+    } catch {
+        // Sem a biblioteca a página rola do jeito padrão
+    }
+}
+
+if (lenis) {
+    // Títulos gigantes inclinam na velocidade da rolagem e voltam devagar
+    const titles = document.querySelectorAll('.manifesto-title, .footer-wordmark, .shop-title, .help-title');
+    titles.forEach(title => { title.style.transformOrigin = 'left center'; });
+    let skew = 0;
+    let last = 0;
+    const frame = (time) => {
+        lenis.raf(time);
+        const delta = Math.min((time - last) / 1000, 0.1);
+        last = time;
+        const target = Math.min(Math.max(lenis.velocity * -0.19, -7), 7);
+        const next = Math.abs(target) > Math.abs(skew) ? target : skew * Math.pow(0.02, delta);
+        const settled = Math.abs(next) < 0.02 ? 0 : next;
+        if (settled !== skew) {
+            skew = settled;
+            titles.forEach(title => { title.style.transform = skew ? `skewX(${skew.toFixed(2)}deg)` : ''; });
+        }
+        requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+
+    // Painéis abertos seguram a rolagem da página
+    document.querySelectorAll('dialog').forEach(dialog => {
+        new MutationObserver(() => {
+            if (dialog.open) lenis.stop(); else lenis.start();
+        }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
+    });
+}
+
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href*="#"]');
+    if (!link) return;
+    const url = new URL(link.href);
+    if (url.pathname !== window.location.pathname || !url.hash) return;
+    const target = document.querySelector(url.hash);
+    if (!target) return;
+    event.preventDefault();
+    link.closest('dialog')?.close();
+    if (lenis) lenis.scrollTo(target, { duration: 1.4 });
+    else target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+});
+
+// O script.js redesenha a grade ao filtrar: os cards novos entram em sequência
+const grid = document.querySelector('#shop-grid');
+if (grid && !reducedMotion) {
+    new MutationObserver(() => {
+        grid.querySelectorAll('.product-card').forEach((card, i) => {
+            card.animate(
+                [{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+                { duration: 650, delay: i * 50, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }
+            );
+        });
+    }).observe(grid, { childList: true });
+}
