@@ -35,7 +35,8 @@ const send = async (action, values) => {
 };
 
 const show = (heading, message) => {
-    title.textContent = heading;
+    // O sinal invisível impede a quebra de linha no meio de "e-mail"
+    title.textContent = heading.replace(/e-mail/i, word => `${word[0]}-\u2060mail`);
     lead.textContent = message;
     error.textContent = '';
     document.title = `${heading} | DREVIK`;

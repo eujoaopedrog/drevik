@@ -68,7 +68,8 @@ const showStep = (name, { focus = true } = {}) => {
         if (index === current) item.setAttribute('aria-current', 'step');
         else item.removeAttribute('aria-current');
     });
-    title.textContent = TITLES[name];
+    // O sinal invisível impede a quebra de linha no meio de "e-mail"
+    title.textContent = TITLES[name].replace('e-mail', 'e-\u2060mail');
     notice.textContent = '';
     if (!focus) return;
     window.scrollTo({ top: 0, behavior: 'instant' });
