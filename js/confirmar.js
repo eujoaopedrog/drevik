@@ -2,7 +2,8 @@
 // DREVIK — LINKS QUE CHEGAM POR E-MAIL
 // #c=...                             confirmação enviada pela loja
 // ?mode=verifyEmail&oobCode=...      confirmação enviada pelo Firebase
-// ?mode=resetPassword&oobCode=...    senha nova
+// #senha=...                         senha nova, enviada pela loja
+// ?mode=resetPassword&oobCode=...    senha nova, enviada pelo Firebase
 // =========================================
 const title = $('#link-title');
 const lead = $('#link-lead');
@@ -12,9 +13,10 @@ const passwordForm = $('#password-form');
 const next = $('#link-next');
 
 const query = new URLSearchParams(window.location.search);
-const token = new URLSearchParams(window.location.hash.slice(1)).get('c');
-const code = query.get('oobCode');
-const mode = token ? 'verifyEmail' : query.get('mode');
+const hash = new URLSearchParams(window.location.hash.slice(1));
+const token = hash.get('c');
+const code = hash.get('senha') || query.get('oobCode');
+const mode = token ? 'verifyEmail' : hash.has('senha') ? 'resetPassword' : query.get('mode');
 
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('drevik-conta') : null;
 
@@ -136,3 +138,5 @@ const start = async () => {
     }
 };
 start();
+// Outro link aberto nesta mesma aba só muda o final do endereço
+window.addEventListener('hashchange', () => window.location.reload());

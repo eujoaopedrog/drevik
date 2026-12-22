@@ -5,7 +5,8 @@
 // =========================================
 import { DAY, EMAIL, TOO_MANY, clientAddress, digits, hasAccounts, hashFor, json, openDb, overLimit, randomToken, refuse, seal, text, unseal } from '../_lib/base.js';
 import { currentCustomer, emailFor, endCookie, endSession, firebase, isCpf, saveCustomerData, saveIdentity, startSession } from '../_lib/contas.js';
-import { confirmEmail, hasEmail, sendEmail } from '../_lib/email.js';
+import { confirmEmail, hasEmail, passwordEmail, sendEmail } from '../_lib/email.js';
+import { hasServiceAccount, passwordCode } from '../_lib/google.js';
 import { syncShipments } from '../_lib/envio.js';
 import { CODE_PATTERN, pointsOf, publicOrder, syncOpenOrders } from '../_lib/pedidos.js';
 
@@ -58,6 +59,20 @@ const sendConfirmation = async (env, db, origin, { id, email, name, idToken }) =
         await db.prepare('DELETE FROM confirmations WHERE id = ?').bind(hash).run();
     }
     return sendLink(env, origin, 'confirmar', { requestType: 'VERIFY_EMAIL', idToken });
+};
+
+// E-mail de senha da loja. Se ele não sair, vai o do Firebase.
+const sendPassword = async (env, origin, email) => {
+    if (hasEmail(env) && hasServiceAccount(env)) {
+        try {
+            const { code } = await passwordCode(env, email);
+            if (!code) return;
+            if (await sendEmail(env, email, passwordEmail({ link: `${origin}/confirmar#senha=${code}` }))) return;
+        } catch (error) {
+            console.error('E-mail de senha da loja não saiu:', error.message);
+        }
+    }
+    await sendLink(env, origin, 'senha', { requestType: 'PASSWORD_RESET', email });
 };
 
 const passwordProblem = (password, personal = []) => {
@@ -130,7 +145,7 @@ const actions = {
         return json({ ok: true }, 200, { 'Set-Cookie': await startSession(env, db, data.localId) });
     },
 
-    async cadastrar({ env, db, body, ip, origin }) {
+    async cadastrar({ env, db, body, ip, origin, later }) {
         const name = text(body.name, 80);
         const email = text(body.email, 120).toLowerCase();
         const phone = digits(body.phone);
@@ -152,7 +167,7 @@ const actions = {
             await db.prepare('DELETE FROM signups WHERE created_at < ?').bind(now - 7 * DAY).run();
             await db.prepare('INSERT OR REPLACE INTO signups (id, created_at, data) VALUES (?, ?, ?)')
                 .bind(data.localId, now, await seal(env, data.localId, profile)).run();
-            await sendConfirmation(env, db, origin, { id: data.localId, email, name, idToken: data.idToken });
+            later(sendConfirmation(env, db, origin, { id: data.localId, email, name, idToken: data.idToken }));
         } else if (reason === 'WEAK_PASSWORD' || reason === 'PASSWORD_DOES_NOT_MEET_REQUIREMENTS') {
             return refuse('Escolha uma senha mais forte.');
         } else if (reason !== 'EMAIL_EXISTS') {
@@ -198,12 +213,12 @@ const actions = {
         return json({ ok: true, open: true }, 200, { 'Set-Cookie': await openAccount(env, db, { localId: login.localId, email: data.email }) });
     },
 
-    async senha({ env, db, body, ip, origin }) {
+    async senha({ env, db, body, ip, origin, later }) {
         const login = text(body.login, 120);
         if (!login) return refuse('Escreva seu e-mail, CPF ou telefone.');
         if (await overLimit(env, db, 'senha', ip, 5, 60) || await overLimit(env, db, 'senha', login.toLowerCase(), 3, 60)) return refuse(TOO_MANY, 429);
         const email = await emailFor(env, db, login);
-        if (email && EMAIL.test(email)) await sendLink(env, origin, 'senha', { requestType: 'PASSWORD_RESET', email });
+        if (email && EMAIL.test(email)) later(sendPassword(env, origin, email));
         return json({ ok: true });
     },
 
@@ -251,7 +266,8 @@ const createCustomer = async (env, db, id, { cpfHash, ...data }) => {
     await db.prepare('DELETE FROM confirmations WHERE user_id = ?').bind(id).run();
 };
 
-export const onRequestPost = async ({ request, env, data }) => {
+export const onRequestPost = async (context) => {
+    const { request, env, data } = context;
     if (!hasAccounts(env)) return refuse('As contas estão fora do ar no momento.', 503);
     const { body } = data;
     if (!Object.hasOwn(actions, body.action)) return refuse('Pedido inválido.');
@@ -262,5 +278,7 @@ export const onRequestPost = async ({ request, env, data }) => {
     if (body.action !== 'sair' && await overLimit(env, db, 'conta', ip, 40, 15)) return refuse(TOO_MANY, 429);
     const customer = needsCustomer ? await currentCustomer(env, db, request) : null;
     if (needsCustomer && !customer) return refuse('Entre na sua conta de novo.', 401);
-    return actions[body.action]({ env, db, body, ip, customer, request, origin: new URL(request.url).origin });
+    // O e-mail sai depois da resposta: o tempo de espera não revela se a conta existe
+    const later = (work) => context.waitUntil(work.catch(error => console.error('E-mail não saiu:', error.message)));
+    return actions[body.action]({ env, db, body, ip, customer, request, later, origin: new URL(request.url).origin });
 };

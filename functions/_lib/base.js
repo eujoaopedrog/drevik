@@ -11,6 +11,7 @@
 //     FIREBASE_API_KEY   login por e-mail (sem ela, a loja vende, mas sem contas)
 //     GOOGLE_CLIENT_ID   botão "Entrar com o Google" (opcional)
 //     RESEND_API_KEY     e-mails com a cara da loja (sem ela, o Firebase manda o padrão dele)
+//     GOOGLE_CONTA_SERVICO  arquivo JSON da conta de serviço, para o e-mail de senha com a cara da loja (opcional)
 //     MELHOR_ENVIO_TOKEN frete calculado e etiquetas (sem ela, vale o frete fixo por região)
 //     MELHOR_ENVIO_EMAIL e-mail de contato que o Melhor Envio exige em cada consulta
 // =========================================

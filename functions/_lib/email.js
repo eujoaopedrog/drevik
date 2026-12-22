@@ -69,6 +69,22 @@ export const confirmEmail = ({ name, link }) => {
     };
 };
 
+export const passwordEmail = ({ link }) => {
+    const content = {
+        preview: 'Crie outra senha para a sua conta na DREVIK.',
+        title: 'Crie outra senha',
+        lead: 'Recebemos um pedido para trocar a senha da sua conta na DREVIK. Clique no botão para criar outra.',
+        button: 'Criar outra senha',
+        link,
+        note: 'O link vale por 1 hora. Não foi você? É só ignorar este e-mail: sua senha continua a mesma.'
+    };
+    return {
+        subject: 'Crie outra senha para a sua conta na DREVIK',
+        html: emailHtml(content),
+        text: `${content.title}\n\n${content.lead}\n\n${link}\n\n${content.note}\n\nDREVIK, drevik.com.br`
+    };
+};
+
 // Devolve false se o envio falhar, para quem chamou usar o e-mail do Firebase
 export const sendEmail = async (env, to, message) => {
     try {
