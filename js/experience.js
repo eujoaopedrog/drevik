@@ -3,7 +3,7 @@
 // script.js cuida da loja e funciona sozinho. Este módulo só acrescenta
 // movimento: se uma biblioteca não carregar, a compra continua intacta.
 // =========================================
-import { lenis, reducedMotion } from './scroll.js?v=19';
+import { lenis, reducedMotion } from './scroll.js?v=21';
 
 const { gsap, ScrollTrigger } = window;
 const root = document.documentElement;
@@ -20,7 +20,7 @@ let userScrolled = false;
 
 const settleHash = () => {
     if (!window.location.hash || userScrolled) return;
-    const target = document.querySelector(window.location.hash);
+    const target = document.getElementById(window.location.hash.slice(1));
     if (!target) return;
     ScrollTrigger.refresh();
     lenis?.resize();
