@@ -1,0 +1,11 @@
+# Cache no navegador (Cloudflare Pages).
+# CSS e JS mudam de endereço a cada versão (?v=N): ao editar, suba o número nos quatro HTML
+# e nos imports dentro de js/.
+/img/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/js/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*.css
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

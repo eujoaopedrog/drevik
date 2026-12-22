@@ -39,8 +39,10 @@ const PRODUCTS = [
     {
         id: 'phase-one-tee',
         slug: 'phase-one',
-        tee: { frente: 'img/tee/phase-one-frente.webp', costas: 'img/tee/phase-one-costas.webp' },
         ink: 'img/ink/phase-one.webp',
+        // Centro, altura e giro da estampa dentro da foto no modelo (frações da foto)
+        print: { cx: 0.4994, cy: 0.4458, h: 0.298, rot: 0, art: 1 },
+        studio: { backdrop: '#ffffff', floor: '#ffffff', fade: '4%', ratio: '1000 / 1500' },
         name: 'Phase One Tee',
         price: 159.90,
         category: 'oversized',
@@ -70,8 +72,10 @@ const PRODUCTS = [
     {
         id: 'the-process-tee',
         slug: 'the-process',
-        tee: { frente: 'img/tee/the-process-frente.webp', costas: 'img/tee/the-process-costas.webp' },
         ink: 'img/ink/the-process.webp',
+        // Centro, altura e giro da estampa dentro da foto no modelo (frações da foto)
+        print: { cx: 0.4992, cy: 0.4821, h: 0.3489, rot: 0, art: 1 },
+        studio: { backdrop: '#f8f9f2', floor: '#f8f9f2', fade: '15%', ratio: '1000 / 1241' },
         name: 'The Process Tee',
         price: 149.90,
         oldPrice: 189.90,
@@ -101,8 +105,10 @@ const PRODUCTS = [
     {
         id: 'every-scar-tee',
         slug: 'every-scar',
-        tee: { frente: 'img/tee/every-scar-frente.webp', costas: 'img/tee/every-scar-costas.webp' },
         ink: 'img/ink/every-scar.webp',
+        // Centro, altura e giro da estampa dentro da foto no modelo (frações da foto)
+        print: { cx: 0.5255, cy: 0.4653, h: 0.3719, rot: -4.02, art: 1 },
+        studio: { backdrop: '#e5e5e5', floor: '#e5e5e5', fade: '4%; --cut: 1.6%; --trim: 1.6', ratio: '1000 / 1221' },
         name: 'Every Scar Tee',
         price: 149.90,
         category: 'regular',
@@ -132,8 +138,10 @@ const PRODUCTS = [
     {
         id: 'stay-hard-tee',
         slug: 'stay-hard',
-        tee: { frente: 'img/tee/stay-hard-frente.webp', costas: 'img/tee/stay-hard-costas.webp' },
         ink: 'img/ink/stay-hard.webp',
+        // Centro, altura e giro da estampa dentro da foto no modelo (frações da foto)
+        print: { cx: 0.5147, cy: 0.4637, h: 0.2107, rot: 0, art: 0.836 },
+        studio: { backdrop: 'linear-gradient(#c1bec3, #e1dcde 50%, #d8d2d9)', floor: '#dcd6db', fade: '18%', ratio: '1000 / 1250' },
         name: 'Stay Hard Tee',
         price: 149.90,
         category: 'regular',

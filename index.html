@@ -21,19 +21,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Geist+Mono:wght@400;500&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=16">
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-            "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/index.js",
-            "gsap/ScrollTrigger": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/ScrollTrigger.js",
-            "gsap/SplitText": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/SplitText.js",
-            "lenis": "https://cdn.jsdelivr.net/npm/lenis@1.3.4/dist/lenis.mjs",
-            "embla-carousel": "https://cdn.jsdelivr.net/npm/embla-carousel@8.6.0/esm/embla-carousel.esm.js"
-        }
-    }
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=19">
+    <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
+    <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
+    <script type="speculationrules">
+    { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
     </script>
 </head>
 <body data-page="home">
@@ -67,62 +61,45 @@
             <div class="hero-copy">
                 <h1 id="hero-title" class="display hero-title">O processo é<br>o único caminho.</h1>
                 <div class="hero-meta">
-                    <p class="label">Coleção Phase One<br>Quatro peças, um caminho só</p>
-                    <a class="btn btn-primary" href="shop.html">Ver a coleção <span class="btn-arrow" aria-hidden="true">→</span></a>
-                    <a class="label hero-scroll" href="#route-stages">Comece o percurso <span aria-hidden="true">↓</span></a>
+                    <p>Quatro camisetas, quatro fases.<br>Role para vestir cada uma.</p>
+                    <a class="btn btn-primary" href="shop.html">Ver a coleção</a>
                 </div>
             </div>
         </section>
 
-        <!-- O PERCURSO: cada capítulo é uma estampa -->
+        <!-- O PERCURSO: a estampa se forma no tecido e a câmera recua até quem veste -->
         <nav class="journey-nav" id="journey-nav" aria-label="Etapas do percurso"></nav>
-        <section id="percurso" aria-label="O percurso da coleção">
+        <section id="colecao" aria-label="As quatro fases da coleção">
             <div id="route-stages"></div>
-        </section>
-
-        <!-- A COLEÇÃO -->
-        <section id="colecao" class="rail" aria-labelledby="rail-title">
-            <div class="rail-track">
-                <header class="rail-intro">
-                    <h2 id="rail-title" class="display rail-title">Escolha<br>a sua fase.</h2>
-                    <p class="rail-lead">A frente é limpa. A mensagem fica na estampa.</p>
-                </header>
-                <div class="rail-cards" id="rail-products"></div>
-                <a class="rail-end display" href="shop.html">Toda a<br>coleção <span aria-hidden="true">→</span></a>
-            </div>
-            <div class="rail-progress" aria-hidden="true"><span></span></div>
         </section>
 
         <!-- MANIFESTO -->
         <section id="manifesto" class="manifesto" aria-labelledby="manifesto-title">
-            <p class="label">Manifesto</p>
             <h2 id="manifesto-title" class="display manifesto-title">Não é apenas roupa. É a sua armadura.</h2>
-            <p class="manifesto-text" data-reveal>Cada peça DREVIK é desenhada para aqueles que entendem que o processo é solitário, mas a evolução é inevitável. Não seguimos tendências. Nós criamos o nosso próprio caminho.</p>
+            <p class="manifesto-text">Cada peça DREVIK é desenhada para aqueles que entendem que o processo é solitário, mas a evolução é inevitável. Não seguimos tendências. Nós criamos o nosso próprio caminho.</p>
         </section>
 
-        <!-- COMO COMPRAR -->
+        <!-- COMO COMPRAR: a própria mensagem do pedido explica -->
         <section id="como-comprar" class="howto" aria-labelledby="howto-title">
-            <h2 id="howto-title" class="display howto-title" data-reveal>Sem cadastro. Só mensagem.</h2>
-            <ol class="howto-steps">
-                <li>
-                    <h3>Escolhe</h3>
-                    <p>Peça e tamanho, com o guia de medidas para ajudar na escolha.</p>
-                </li>
-                <li>
-                    <h3>Manda</h3>
-                    <p>A sacola vira uma mensagem pronta no WhatsApp, com tudo preenchido.</p>
-                </li>
-                <li>
-                    <h3>Combina</h3>
-                    <p>Pagamento e frete direto com a DREVIK, sem cadastro.</p>
-                </li>
-            </ol>
+            <div class="howto-copy">
+                <h2 id="howto-title" class="display howto-title">Sem cadastro.<br>Só mensagem.</h2>
+                <p>Você escolhe a peça e o tamanho. A sacola escreve o pedido e abre o WhatsApp. Pagamento e frete você combina direto com a DREVIK.</p>
+                <ul class="howto-facts">
+                    <li>Pix, boleto ou cartão em até 6x sem juros</li>
+                    <li>Frete grátis acima de R$ 299</li>
+                    <li><a href="ajuda.html#trocas">Como funcionam as trocas</a></li>
+                </ul>
+            </div>
+            <figure class="howto-chat">
+                <div class="chat-bubble" id="chat-example"></div>
+                <figcaption>Exemplo do pedido que chega para a DREVIK</figcaption>
+            </figure>
             <div class="list-cta">
                 <div>
                     <h3 class="list-title">Fica sabendo antes</h3>
                     <p>Os próximos drops chegam primeiro pra quem está na lista.</p>
                 </div>
-                <a class="btn" href="https://wa.me/554199463742" data-wa="Quero entrar na lista da DREVIK para saber dos próximos drops." target="_blank" rel="noopener">Entrar pelo WhatsApp <span class="btn-arrow" aria-hidden="true">→</span></a>
+                <a class="btn" href="https://wa.me/554199463742" data-wa="Quero entrar na lista da DREVIK para saber dos próximos drops." target="_blank" rel="noopener">Entrar pelo WhatsApp</a>
             </div>
         </section>
     </main>
@@ -153,8 +130,8 @@
         <p class="footer-legal">&copy; 2026 DREVIK. Todos os direitos reservados.</p>
     </footer>
 
-    <script src="products.js?v=16"></script>
-    <script src="script.js?v=16"></script>
-    <script type="module" src="js/experience.js?v=16"></script>
+    <script src="products.js?v=19"></script>
+    <script src="script.js?v=19"></script>
+    <script type="module" src="js/experience.js?v=19"></script>
 </body>
 </html>

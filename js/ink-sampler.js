@@ -70,8 +70,9 @@ const samplePoints = (bitmap, count, { keepColor, fitWidth, lift }) => {
         [dots[i], dots[k]] = [dots[k], dots[i]];
     }
 
-    const positions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
+    // 16 bits por eixo e 8 por cor: metade da memória, sem diferença visível
+    const positions = new Int16Array(count * 4);
+    const colors = keepColor ? new Uint8Array(count * 4) : null;
     const norm = fitWidth ? 1 / w : 1 / Math.max(h, w * 1.18);
 
     for (let n = 0; n < count; n++) {
@@ -83,17 +84,17 @@ const samplePoints = (bitmap, count, { keepColor, fitWidth, lift }) => {
         const peak = Math.max(data[i], data[i + 1], data[i + 2]);
 
         // Deslocamento mínimo: tira o aspecto de grade sem borrar o traço
-        positions[n * 3] = (x - w / 2 + 0.5 + (Math.random() - 0.5) * 0.5) * norm;
-        positions[n * 3 + 1] = (h / 2 - y - 0.5 + (Math.random() - 0.5) * 0.5) * norm;
+        positions[n * 4] = (x - w / 2 + 0.5 + (Math.random() - 0.5) * 0.5) * norm * 32767;
+        positions[n * 4 + 1] = (h / 2 - y - 0.5 + (Math.random() - 0.5) * 0.5) * norm * 32767;
         // Relevo discreto: dá para perceber ao girar, sem desfocar as letras
-        positions[n * 3 + 2] = (peak / 255 - 0.5) * 0.05;
+        positions[n * 4 + 2] = (peak / 255 - 0.5) * 0.05 * 32767;
 
         if (keepColor) {
             const saturation = (peak - Math.min(data[i], data[i + 1], data[i + 2])) / 255;
             if (saturation > 0.16) {
-                colors[n * 3] = data[i] / 255;
-                colors[n * 3 + 1] = data[i + 1] / 255;
-                colors[n * 3 + 2] = data[i + 2] / 255;
+                colors[n * 4] = data[i];
+                colors[n * 4 + 1] = data[i + 1];
+                colors[n * 4 + 2] = data[i + 2];
             }
         }
     }
@@ -110,8 +111,10 @@ const SHAPES = [
 ];
 
 export const sampleAllShapes = async (baseUrl, count) => {
+    // No celular a grade é menor que a imagem: a versão de 900px já basta
+    const folder = count <= 90000 ? '900/' : '';
     const bitmaps = await Promise.all(SHAPES.map(async ({ name }) => {
-        const response = await fetch(new URL(`img/ink/${name}.webp?v=2`, baseUrl));
+        const response = await fetch(new URL(`img/ink/${folder}${name}.webp`, baseUrl));
         return createImageBitmap(await response.blob());
     }));
     return SHAPES.map((shape, index) => samplePoints(bitmaps[index], count, shape));

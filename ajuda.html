@@ -21,19 +21,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Geist+Mono:wght@400;500&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=16">
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-            "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/index.js",
-            "gsap/ScrollTrigger": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/ScrollTrigger.js",
-            "gsap/SplitText": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/SplitText.js",
-            "lenis": "https://cdn.jsdelivr.net/npm/lenis@1.3.4/dist/lenis.mjs",
-            "embla-carousel": "https://cdn.jsdelivr.net/npm/embla-carousel@8.6.0/esm/embla-carousel.esm.js"
-        }
-    }
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=19">
+    <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
+    <script type="speculationrules">
+    { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
     </script>
 </head>
 <body data-page="help">
@@ -102,7 +94,7 @@
 
         <div class="help-cta">
             <p class="help-cta-title">Não encontrou o que procurava?</p>
-            <a class="btn" href="https://wa.me/554199463742" data-wa="Olá, DREVIK! Tenho uma dúvida." target="_blank" rel="noopener">Falar no WhatsApp <span class="btn-arrow" aria-hidden="true">→</span></a>
+            <a class="btn" href="https://wa.me/554199463742" data-wa="Olá, DREVIK! Tenho uma dúvida." target="_blank" rel="noopener">Falar no WhatsApp</a>
         </div>
     </main>
 
@@ -132,8 +124,8 @@
         <p class="footer-legal">&copy; 2026 DREVIK. Todos os direitos reservados.</p>
     </footer>
 
-    <script src="products.js?v=16"></script>
-    <script src="script.js?v=16"></script>
-    <script type="module" src="js/experience.js?v=16"></script>
+    <script src="products.js?v=19"></script>
+    <script src="script.js?v=19"></script>
+    <script type="module" src="js/scroll.js?v=19"></script>
 </body>
 </html>

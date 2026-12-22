@@ -1,51 +1,13 @@
 // =========================================
-// DREVIK — EXPERIÊNCIA (camada progressiva)
+// DREVIK — EXPERIÊNCIA DA PÁGINA INICIAL (camada progressiva)
 // script.js cuida da loja e funciona sozinho. Este módulo só acrescenta
 // movimento: se uma biblioteca não carregar, a compra continua intacta.
 // =========================================
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { SplitText } from 'gsap/SplitText';
-import Lenis from 'lenis';
-import EmblaCarousel from 'embla-carousel';
+import { lenis, reducedMotion } from './scroll.js?v=19';
 
-gsap.registerPlugin(ScrollTrigger, SplitText);
-
+const { gsap, ScrollTrigger } = window;
 const root = document.documentElement;
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isDesktop = window.matchMedia('(min-width: 769px)').matches;
-const page = document.body.dataset.page;
-
-// =========================================
-// ROLAGEM SUAVE (Lenis + ScrollTrigger)
-// =========================================
-let lenis = null;
-
-if (!reducedMotion) {
-    lenis = new Lenis({ lerp: 0.11, wheelMultiplier: 1 });
-    lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add((time) => lenis.raf(time * 1000));
-    gsap.ticker.lagSmoothing(0);
-
-    // Painéis abertos seguram a rolagem da página
-    document.querySelectorAll('dialog').forEach(dialog => {
-        new MutationObserver(() => {
-            if (dialog.open) lenis.stop(); else lenis.start();
-        }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
-    });
-}
-
-document.addEventListener('click', (event) => {
-    const link = event.target.closest('a[href*="#"]');
-    if (!link || !lenis) return;
-    const url = new URL(link.href);
-    if (url.pathname !== window.location.pathname || !url.hash) return;
-    const target = document.querySelector(url.hash);
-    if (!target) return;
-    event.preventDefault();
-    link.closest('dialog')?.close();
-    lenis.scrollTo(target, { duration: 1.4 });
-});
 
 // Chegou por um link com âncora: os blocos presos mudam a altura da página,
 // então a posição certa só existe depois de medir tudo
@@ -70,35 +32,109 @@ const settleHash = () => {
 };
 
 // =========================================
-// TIPOGRAFIA EM MOVIMENTO
+// HOME: A CÂMERA RECUA
+// A foto começa ampliada, com a estampa dela exatamente em cima da estampa
+// de grãos. O fundo já é da cor do tecido, então a troca não aparece.
 // =========================================
-const revealLines = (element, vars = {}) => {
-    if (reducedMotion || !element) return;
-    SplitText.create(element, {
-        type: 'lines',
-        mask: 'lines',
-        linesClass: 'split-line',
-        autoSplit: true,
-        onSplit: (self) => gsap.from(self.lines, {
-            yPercent: 105,
-            duration: 1.05,
-            ease: 'expo.out',
-            stagger: 0.09,
-            ...vars
-        })
+const startCamera = (chapter, index, journey) => {
+    const { print } = window.DREVIK_PRINTS[index];
+    const pin = chapter.querySelector('.chapter-pin');
+    const slot = chapter.querySelector('.art-slot');
+    const scene = chapter.querySelector('.scene');
+    const photo = chapter.querySelector('.scene-photo');
+    const info = chapter.querySelector('.scene-info');
+    const verb = chapter.querySelector('.scene-verb');
+    const ease = gsap.parseEase('power2.inOut');
+    const between = gsap.utils.clamp(0, 1);
+    const camera = { p: 0 };
+    let from = null;
+    let opened = false;
+    let trigger = null;
+
+    // Cena aberta e presa na tela: os grãos atrás dela não precisam ser desenhados
+    const syncCover = () => {
+        if (trigger) journey.setCovered(index, opened && trigger.isActive);
+    };
+
+    const measure = () => {
+        const box = pin.getBoundingClientRect();
+        const art = slot.getBoundingClientRect();
+        // offset* ignora o transform que a própria câmera aplica
+        const px = photo.offsetLeft + print.cx * photo.offsetWidth;
+        const py = photo.offsetTop + print.cy * photo.offsetHeight;
+        const x = art.left - box.left + art.width / 2;
+        const y = art.top - box.top + art.height / 2;
+        from = {
+            px, py,
+            dx: x - px,
+            dy: y - py,
+            scale: (art.height * print.art) / (print.h * photo.offsetHeight),
+            radius: art.height * 0.62,
+            full: Math.hypot(box.width, box.height) * 1.9
+        };
+    };
+
+    const draw = () => {
+        if (!from) return;
+        const p = camera.p;
+        const show = between((p - 0.14) / 0.12);
+        const pull = ease(between((p - 0.24) / 0.46));
+        const text = between((p - 0.62) / 0.12);
+        const rest = 1 - pull;
+        opened = pull >= 1;
+        syncCover();
+
+        // Escala em progressão geométrica: a câmera recua em velocidade constante
+        const scale = Math.pow(from.scale, rest);
+        photo.style.transform = `translate(${from.dx * rest}px, ${from.dy * rest}px) rotate(${-print.rot * rest}deg) scale(${scale})`;
+        scene.style.opacity = show;
+        scene.style.visibility = show > 0 ? 'visible' : 'hidden';
+        // A luz abre a partir da estampa
+        const radius = from.radius * Math.pow(from.full / from.radius, pull);
+        const mask = pull >= 1 ? 'none'
+            : `radial-gradient(circle at ${from.px + from.dx * rest}px ${from.py + from.dy * rest}px, #000 ${radius * 0.55}px, transparent ${radius}px)`;
+        scene.style.webkitMaskImage = mask;
+        scene.style.maskImage = mask;
+        info.style.opacity = text;
+        info.style.pointerEvents = text > 0.6 ? 'auto' : 'none';
+        verb.style.transform = `translateY(${(1 - text) * 0.25}em)`;
+    };
+
+    trigger = ScrollTrigger.create({
+        trigger: chapter,
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: 0.35,
+        animation: gsap.to(camera, { p: 1, ease: 'none', onUpdate: draw }),
+        onRefresh: () => { measure(); draw(); },
+        onUpdate: (self) => journey.setStill(between(1 - self.progress * 8)),
+        onToggle: syncCover
+    });
+    // Só a fase em cena ocupa memória de vídeo
+    ScrollTrigger.create({
+        trigger: chapter,
+        start: 'top bottom',
+        end: 'bottom top',
+        toggleClass: 'is-live'
+    });
+    ScrollTrigger.create({
+        trigger: chapter,
+        start: 'top bottom',
+        end: 'top top',
+        onEnter: () => journey.setStill(1),
+        onLeaveBack: () => journey.setStill(index === 0 ? 1 : 0)
+    });
+    measure();
+    draw();
+
+    // Quem navega pelo teclado chega nos botões com a cena já aberta
+    info.addEventListener('focusin', () => {
+        if (trigger.progress > 0.74) return;
+        const y = trigger.start + (trigger.end - trigger.start) * 0.85;
+        if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
+        else window.scrollTo(0, y);
     });
 };
-
-const revealOnScroll = (selector) => {
-    if (reducedMotion) return;
-    document.querySelectorAll(selector).forEach(element => {
-        revealLines(element, {
-            scrollTrigger: { trigger: element, start: 'top 88%', once: true }
-        });
-    });
-};
-
-revealOnScroll('[data-reveal]');
 
 // =========================================
 // HOME: A JORNADA
@@ -112,7 +148,6 @@ const startJourney = async () => {
     const connection = navigator.connection;
     if (connection && (connection.saveData || /(^|-)2g|3g/.test(connection.effectiveType || ''))) return;
 
-    const { createInkJourney } = await import('./ink-journey.js');
     const coarse = (navigator.hardwareConcurrency || 4) <= 4;
     const lowMemory = (navigator.deviceMemory || 8) <= 2;
     // Celular deitado tem tela larga, mas continua sendo celular: conta pelo aparelho, não pela janela
@@ -130,99 +165,79 @@ const startJourney = async () => {
                 aspect: 'height'
             }))
         ].filter(item => item.slot && item.frame);
+        const { createInkJourney } = await import('./ink-journey.js?v=19');
         journey = await createInkJourney(canvas, { count, slots });
     } catch {
         // Sem WebGL: cada capítulo mantém a estampa como imagem
         return;
     }
 
+    // Já está lendo as fases: trocar a altura da página agora faria o conteúdo pular
+    if (userScrolled && window.scrollY > window.innerHeight * 0.6) {
+        journey.setActive(false);
+        return;
+    }
+
     root.classList.add('gl-on');
     const { uniforms } = journey;
 
-    const toneColor = { bg: gsap.utils.interpolate('#0b0b0a', '#ece8df'), fg: gsap.utils.interpolate('#ece8df', '#0b0b0a') };
-    const state = { tone: 0 };
-    const inkColor = uniforms.uInk.value;
-
-    const applyTone = () => {
-        const bg = toneColor.bg(state.tone);
-        const fg = toneColor.fg(state.tone);
+    // 0 é o tecido preto, 1 é o off white
+    const setTone = (tone) => {
+        const colors = ['#0b0b0a', '#ece8df'];
+        const bg = colors[tone];
+        const fg = colors[1 - tone];
         root.style.setProperty('--bg', bg);
         root.style.setProperty('--fg', fg);
-        inkColor.set(fg);
+        uniforms.uInk.value = [1, 3, 5].map(i => parseInt(fg.slice(i, i + 2), 16) / 255);
     };
-    applyTone();
+    setTone(0);
 
     gsap.ticker.add((time, delta) => journey.tick(time, delta / 1000));
 
-    // O site abre já montado: o DK aparece formado, sem animação de entrada
-    uniforms.uIntro.value = 1;
+    // Com a página pronta e o navegador livre, as fotos das cenas carregam antes de a câmera chegar nelas
+    const whenIdle = window.requestIdleCallback || ((run) => setTimeout(run, 600));
+    whenIdle(() => {
+        document.querySelectorAll('.scene-photo').forEach(photo => { photo.loading = 'eager'; });
+    }, { timeout: 3000 });
 
-    // Cada capítulo que entra arrasta os grãos para a próxima estampa
     chapters.forEach((chapter, index) => {
-        const tone = chapter.classList.contains('tone-light') ? 1 : 0;
-        const timeline = gsap.timeline({
-            scrollTrigger: { trigger: chapter, start: 'top 92%', end: 'top 8%', scrub: 0.6 }
-        });
-        timeline.to(uniforms.uProgress, { value: index + 1, ease: 'none', duration: 1 }, 0);
-        timeline.to(state, { tone, ease: 'none', duration: 0.1, onUpdate: applyTone }, 0.45);
-        timeline.to(uniforms.uGoldMix, { value: index === 0 ? 1 : 0, ease: 'none', duration: 0.5 }, 0.3);
+        const tone = chapter.dataset.tone === 'light' ? 1 : 0;
+        const before = index === 0 ? 0 : (chapters[index - 1].dataset.tone === 'light' ? 1 : 0);
 
-        // Enquanto a estampa está parada, ela gira devagar e mostra o relevo dos grãos
+        // O tecido troca de cor enquanto a cena anterior ainda cobre a tela inteira
         ScrollTrigger.create({
             trigger: chapter,
-            start: 'top top',
-            end: 'bottom bottom',
-            onUpdate: (self) => journey.setDrift((self.progress - 0.5) * 0.16),
-            onLeave: () => journey.setDrift(0),
-            onLeaveBack: () => journey.setDrift(0)
+            start: 'top bottom',
+            onEnter: () => setTone(tone),
+            onLeaveBack: () => setTone(before)
         });
 
-        const verb = chapter.querySelector('.chapter-verb');
-        SplitText.create(verb, {
-            type: 'chars',
-            mask: 'chars',
-            charsClass: 'split-char',
-            autoSplit: true,
-            onSplit: (self) => gsap.from(self.chars, {
-                yPercent: 110,
-                duration: 1,
-                ease: 'expo.out',
-                stagger: 0.022,
-                scrollTrigger: { trigger: chapter, start: 'top 42%', toggleActions: 'play none none reverse' }
-            })
-        });
+        // Os grãos saem da estampa anterior e formam a próxima
+        gsap.timeline({ scrollTrigger: { trigger: chapter, start: 'top 95%', end: 'top 4%', scrub: 0.5 } })
+            .to(uniforms.uProgress, { value: index + 1, ease: 'none', duration: 1 }, 0)
+            .to(uniforms.uGoldMix, { value: index === 0 ? 1 : 0, ease: 'none', duration: 0.5 }, 0.3);
 
-        gsap.from(chapter.querySelectorAll('.chapter-side > *'), {
-            autoAlpha: 0,
-            y: 18,
-            duration: 0.9,
-            ease: 'power3.out',
-            stagger: 0.06,
-            scrollTrigger: { trigger: chapter, start: 'top 36%', toggleActions: 'play none none reverse' }
-        });
+        startCamera(chapter, index, journey);
     });
 
-    // Depois da última estampa, a tinta se desfaz em poeira e o mundo volta ao escuro
-    const after = document.querySelector('#colecao');
-    gsap.timeline({ scrollTrigger: { trigger: after, start: 'top 92%', end: 'top 15%', scrub: 0.6 } })
+    // Depois da última fase a tinta vira poeira atrás do manifesto
+    gsap.timeline({ scrollTrigger: { trigger: '#manifesto', start: 'top 95%', end: 'top 10%', scrub: 0.5,
+        onEnter: () => setTone(0),
+        onLeaveBack: () => setTone(chapters.at(-1).dataset.tone === 'light' ? 1 : 0) } })
         .to(uniforms.uProgress, { value: 5, ease: 'none', duration: 1 }, 0)
-        .to(uniforms.uOpacity, { value: 0.32, ease: 'none', duration: 1 }, 0)
-        .to(state, { tone: 0, ease: 'none', duration: 0.1, onUpdate: applyTone }, 0.45);
+        .to(uniforms.uOpacity, { value: 0.45, ease: 'none', duration: 1 }, 0);
 
-    // Com o trilho cobrindo a tela, o canvas para de desenhar
     ScrollTrigger.create({
-        trigger: '#colecao',
+        trigger: '#como-comprar',
         start: 'top top',
         onEnter: () => journey.setActive(false),
         onLeaveBack: () => journey.setActive(true)
     });
 
-    // Hero sai de cena conforme o DK se desfaz
     gsap.to('.hero-copy', {
         autoAlpha: 0,
-        y: -40,
         ease: 'none',
-        scrollTrigger: { trigger: '.hero', start: 'top top', end: '55% top', scrub: 0.4 }
+        scrollTrigger: { trigger: '.hero', start: 'top top', end: '45% top', scrub: 0.3 }
     });
 
     ScrollTrigger.refresh();
@@ -230,7 +245,7 @@ const startJourney = async () => {
 };
 
 // =========================================
-// HOME: COLEÇÃO NA HORIZONTAL + MANIFESTO
+// HOME: PROGRESSO DO PERCURSO
 // =========================================
 const startJourneyNav = () => {
     const nav = document.querySelector('#journey-nav');
@@ -239,9 +254,9 @@ const startJourneyNav = () => {
     const links = nav.querySelectorAll('[data-step]');
 
     ScrollTrigger.create({
-        trigger: '#percurso',
-        start: 'top 55%',
-        end: 'bottom 55%',
+        trigger: '#colecao',
+        start: 'top 40%',
+        end: 'bottom 70%',
         toggleClass: { targets: nav, className: 'is-visible' }
     });
 
@@ -250,6 +265,9 @@ const startJourneyNav = () => {
             trigger: chapter,
             start: 'top 50%',
             end: 'bottom 50%',
+            onUpdate: (self) => {
+                links[index].querySelector('.journey-bar span').style.transform = `scaleX(${self.progress})`;
+            },
             onToggle: (self) => {
                 if (!self.isActive) return;
                 links.forEach((link, i) => {
@@ -261,169 +279,19 @@ const startJourneyNav = () => {
     });
 };
 
-const startHomeSections = () => {
-    startJourneyNav();
-    if (reducedMotion) return;
-
-    // O trilho só vira rolagem horizontal presa em telas largas e altas;
-    // no celular, em pé ou deitado, ele é arrastado com o dedo. Girar o aparelho troca o modo.
-    const track = document.querySelector('.rail-track');
-    if (track) gsap.matchMedia().add('(min-width: 769px) and (min-height: 541px)', () => {
-        const distance = () => track.scrollWidth - window.innerWidth;
-        gsap.to(track, {
-            x: () => -distance(),
-            ease: 'none',
-            scrollTrigger: {
-                trigger: '#colecao',
-                pin: true,
-                start: 'top top',
-                end: () => `+=${distance()}`,
-                scrub: 0.5,
-                invalidateOnRefresh: true,
-                onUpdate: (self) => {
-                    document.querySelector('.rail-progress span').style.transform = `scaleX(${self.progress})`;
-                }
-            }
-        });
-    });
-
-    // Manifesto: palavra por palavra, no ritmo da rolagem
-    const manifesto = document.querySelector('.manifesto-title');
-    if (manifesto) {
-        SplitText.create(manifesto, {
-            type: 'words',
-            autoSplit: true,
-            onSplit: (self) => gsap.from(self.words, {
-                opacity: 0.1,
-                ease: 'none',
-                stagger: 0.1,
-                scrollTrigger: { trigger: manifesto, start: 'top 82%', end: 'bottom 45%', scrub: 0.4 }
-            })
-        });
-    }
-
-    gsap.from('.footer-wordmark', {
-        yPercent: 22,
-        autoAlpha: 0,
-        ease: 'none',
-        scrollTrigger: { trigger: '.footer-wordmark', start: 'top 100%', end: 'bottom 100%', scrub: 0.4 }
-    });
-};
-
-// =========================================
-// TIPOGRAFIA ELÁSTICA: os títulos gigantes inclinam na velocidade da rolagem
-// =========================================
-const startElasticType = () => {
-    if (reducedMotion) return;
-    const targets = gsap.utils.toArray('.chapter-verb, .rail-title, .manifesto-title, .footer-wordmark, .shop-title, .help-title');
-    if (!targets.length) return;
-    gsap.set(targets, { transformOrigin: 'left center' });
-    const setSkew = gsap.quickSetter(targets, 'skewX', 'deg');
-    const proxy = { skew: 0 };
-    ScrollTrigger.create({
-        start: 0,
-        end: 'max',
-        onUpdate: (self) => {
-            const skew = gsap.utils.clamp(-7, 7, self.getVelocity() / -320);
-            if (Math.abs(skew) <= Math.abs(proxy.skew)) return;
-            proxy.skew = skew;
-            gsap.to(proxy, {
-                skew: 0,
-                duration: 0.9,
-                ease: 'power3.out',
-                overwrite: true,
-                onUpdate: () => setSkew(proxy.skew)
-            });
-        }
-    });
-};
-
-// =========================================
-// COLEÇÃO: ENTRADA DA GRADE
-// =========================================
-const startShop = () => {
-    const grid = document.querySelector('#shop-grid');
-    if (!grid || reducedMotion) return;
-
-    // O script.js redesenha a grade ao filtrar: os cards novos entram em sequência
-    new MutationObserver(() => {
-        gsap.from(grid.querySelectorAll('.product-card'), { y: 30, opacity: 0, duration: 0.65, ease: 'expo.out', stagger: 0.05 });
-    }).observe(grid, { childList: true });
-};
-
-// =========================================
-// PRODUTO: CAMISETA 3D + GALERIA (Embla)
-// =========================================
-const startProduct = async () => {
-    const product = window.DREVIK_PRODUCT;
-    if (!product) return;
-
-    const viewport = document.querySelector('.embla');
-    if (viewport) {
-        const embla = EmblaCarousel(viewport, { align: 'start', dragFree: true, containScroll: 'trimSnaps' });
-        document.querySelector('#gallery-prev')?.addEventListener('click', () => embla.scrollPrev());
-        document.querySelector('#gallery-next')?.addEventListener('click', () => embla.scrollNext());
-    }
-
-    const stage = document.querySelector('#tee-stage');
-    if (!stage) return;
-
-    try {
-        const { mountTee } = await import('./tee-viewer.js');
-        const controls = document.querySelectorAll('[data-tee-side]');
-        const mark = (side) => controls.forEach(button => {
-            const active = button.dataset.teeSide === side;
-            button.classList.toggle('active', active);
-            button.setAttribute('aria-pressed', String(active));
-        });
-
-        const viewer = await mountTee(stage, {
-            front: product.tee.frente,
-            back: product.tee.costas,
-            initialSide: product.printSide,
-            // Peça preta sobre fundo claro projeta sombra; no escuro ela não apareceria
-            groundShadow: root.dataset.tone === 'light',
-            onSideChange: (side) => mark(side)
-        });
-
-        controls.forEach(button => {
-            button.addEventListener('click', () => viewer.showSide(button.dataset.teeSide));
-        });
-
-        const zoomButton = document.querySelector('#tee-zoom');
-        zoomButton?.addEventListener('click', () => {
-            const zoomed = viewer.toggleZoom();
-            zoomButton.textContent = zoomed ? 'Afastar' : 'Aproximar';
-            zoomButton.setAttribute('aria-pressed', String(zoomed));
-        });
-
-        stage.addEventListener('tee:touched', () => {
-            stage.classList.add('was-touched');
-        }, { once: true });
-
-        stage.addEventListener('keydown', (event) => {
-            if (event.key === 'ArrowLeft') viewer.rotateBy(-0.5);
-            if (event.key === 'ArrowRight') viewer.rotateBy(0.5);
-        });
-        root.classList.add('tee-on');
-    } catch {
-        // Sem WebGL a foto recortada já está na tela e os botões somem pelo CSS
-    }
-};
-
 // =========================================
 // INÍCIO
 // =========================================
-if (page === 'home') {
-    startHomeSections();
+if (gsap && ScrollTrigger) {
+    gsap.registerPlugin(ScrollTrigger);
+    gsap.ticker.lagSmoothing(0);
+    lenis?.on('scroll', ScrollTrigger.update);
+    startJourneyNav();
     startJourney();
+    const settle = () => {
+        ScrollTrigger.refresh();
+        settleHash();
+    };
+    if (document.readyState === 'complete') settle();
+    else window.addEventListener('load', settle);
 }
-if (page === 'shop') startShop();
-startElasticType();
-if (page === 'product') startProduct();
-
-window.addEventListener('load', () => {
-    ScrollTrigger.refresh();
-    settleHash();
-});
-
