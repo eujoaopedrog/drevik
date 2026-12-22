@@ -5,7 +5,7 @@
 const STORE = {
     // Frete grátis a partir deste valor em peças
     freeShippingMin: 299,
-    maxInstallments: 6,
+    maxInstallments: 3,
     // Fidelidade: cada real em peças vale pontos, e cada bloco de pontos vira desconto.
     // O desconto nunca passa de "maxShare" do valor das peças.
     loyalty: { pointsPerReal: 1, pointsBlock: 100, blockValue: 5, maxShare: 0.5 }
