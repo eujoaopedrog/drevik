@@ -2870,12 +2870,13 @@ a.cart-help {
 .account-page.is-guest .help-title {
     margin-bottom: 1.1rem;
     font-size: clamp(2.4rem, 3.7vw, 3.5rem);
+    line-height: 1.02;
     overflow-wrap: normal;
     /* Aqui a página sobe sozinha ao trocar de etapa: o título não inclina */
     transform: none !important;
 }
 
-.account-page #account-title:focus {
+.account-page .help-title:focus {
     outline: 0;
 }
 
@@ -2937,27 +2938,27 @@ a.cart-help {
     background: rgba(236, 232, 223, 0.22);
 }
 
-#account-guest .cep-input {
+.is-guest .cep-input {
     min-height: 52px;
     padding: 0 0.9rem;
     border: 1px solid rgba(236, 232, 223, 0.32);
     background: #171715;
 }
 
-#account-guest .cep-input:focus {
+.is-guest .cep-input:focus {
     border-color: var(--luz);
 }
 
-#account-guest .cep-input:-webkit-autofill {
+.is-guest .cep-input:-webkit-autofill {
     -webkit-text-fill-color: var(--osso);
     box-shadow: inset 0 0 0 100px #171715;
 }
 
-#account-guest .cep-input::-ms-reveal {
+.is-guest .cep-input::-ms-reveal {
     display: none;
 }
 
-#account-guest .pay-error {
+.is-guest .pay-error {
     margin: 0;
 }
 
@@ -2965,7 +2966,7 @@ a.cart-help {
     position: relative;
 }
 
-#account-guest .field-box .cep-input {
+.is-guest .field-box .cep-input {
     padding-right: 6rem;
 }
 
@@ -3077,6 +3078,14 @@ a.cart-help {
 
     .guest-photo {
         display: none;
+    }
+
+    /* A página do link é curta: no celular, a foto fecha a tela */
+    .link-page .guest-photo {
+        display: block;
+        position: static;
+        max-height: none;
+        margin-top: 2.5rem;
     }
 }
 

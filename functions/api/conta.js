@@ -1,10 +1,11 @@
 // =========================================
 // DREVIK — CONTA DO CLIENTE (Cloudflare Pages Function)
 // GET  /api/conta             dados, pontos e pedidos de quem está conectado
-// POST /api/conta { action }  entrar, google, cadastrar, senha, perfil, pedido, sair
+// POST /api/conta { action }  entrar, google, cadastrar, confirmar, senha, codigo, novaSenha, perfil, pedido, sair
 // =========================================
-import { DAY, EMAIL, TOO_MANY, clientAddress, digits, hasAccounts, hashFor, json, openDb, overLimit, refuse, seal, text, unseal } from '../_lib/base.js';
+import { DAY, EMAIL, TOO_MANY, clientAddress, digits, hasAccounts, hashFor, json, openDb, overLimit, randomToken, refuse, seal, text, unseal } from '../_lib/base.js';
 import { currentCustomer, emailFor, endCookie, endSession, firebase, isCpf, saveCustomerData, saveIdentity, startSession } from '../_lib/contas.js';
+import { confirmEmail, hasEmail, sendEmail } from '../_lib/email.js';
 import { syncShipments } from '../_lib/envio.js';
 import { CODE_PATTERN, pointsOf, publicOrder, syncOpenOrders } from '../_lib/pedidos.js';
 
@@ -31,6 +32,10 @@ export const onRequestGet = async ({ request, env }) => {
     });
 };
 
+const LINK_TIME = 3 * DAY;
+const OLD_LINK = 'Este link já foi usado ou venceu.';
+const isCode = (code) => typeof code === 'string' && /^[\w-]{10,300}$/.test(code);
+
 // E-mail do Firebase com um botão para voltar à loja depois do link
 const sendLink = async (env, origin, from, request) => {
     const { data, reason } = await firebase(env, 'sendOobCode', { ...request, continueUrl: `${origin}/conta.html?de=${from}` });
@@ -38,6 +43,41 @@ const sendLink = async (env, origin, from, request) => {
     // Sem o domínio liberado no Firebase, o e-mail vai sem o botão de volta
     if (!/DOMAIN|CONTINUE/.test(reason)) return false;
     return Boolean((await firebase(env, 'sendOobCode', request)).data);
+};
+
+// E-mail de confirmação da loja. Se ele não sair, vai o do Firebase.
+const sendConfirmation = async (env, db, origin, { id, email, name, idToken }) => {
+    if (hasEmail(env)) {
+        const token = randomToken();
+        const hash = await hashFor(env, 'confirmar', token);
+        const now = Date.now();
+        await db.prepare('DELETE FROM confirmations WHERE created_at < ?').bind(now - 7 * DAY).run();
+        await db.prepare('INSERT INTO confirmations (id, user_id, created_at) VALUES (?, ?, ?)').bind(hash, id, now).run();
+        // Depois do "#", o código não vai para registros de servidor nem para outros sites
+        if (await sendEmail(env, email, confirmEmail({ name, link: `${origin}/confirmar#c=${token}` }))) return true;
+        await db.prepare('DELETE FROM confirmations WHERE id = ?').bind(hash).run();
+    }
+    return sendLink(env, origin, 'confirmar', { requestType: 'VERIFY_EMAIL', idToken });
+};
+
+const passwordProblem = (password, personal = []) => {
+    if (password.length < 8 || password.length > 128) return 'A senha precisa ter 8 caracteres ou mais.';
+    if (personal.includes(password.toLowerCase()) || /^(.)\1+$|^12345678|^senha123/i.test(password)) return 'Essa senha é fácil de adivinhar. Escolha outra.';
+    return '';
+};
+
+const readSignup = async (env, db, id) => {
+    const signup = await db.prepare('SELECT * FROM signups WHERE id = ?').bind(id).first();
+    return signup ? unseal(env, id, signup.data) : { name: '', phone: '' };
+};
+const isCustomer = (db, id) => db.prepare('SELECT id FROM customers WHERE id = ?').bind(id).first();
+
+// Só depois de provar que o e-mail é da pessoa o cadastro vira conta
+const openAccount = async (env, db, account) => {
+    if (!await isCustomer(db, account.localId)) {
+        await createCustomer(env, db, account.localId, { ...await readSignup(env, db, account.localId), email: account.email });
+    }
+    return startSession(env, db, account.localId);
 };
 
 const actions = {
@@ -57,22 +97,19 @@ const actions = {
         const { data: lookup } = await firebase(env, 'lookup', { idToken: data.idToken });
         const account = lookup?.users?.[0];
         if (!account || account.disabled) return refuse(WRONG_LOGIN, 401);
-        if (!account.emailVerified) {
+        const confirmed = account.emailVerified
+            || await isCustomer(db, account.localId)
+            || await db.prepare('SELECT id FROM confirmations WHERE user_id = ? AND used_at IS NOT NULL').bind(account.localId).first();
+        if (!confirmed) {
             // "check" só confere se o link já foi usado, sem mandar outro e-mail
             const sent = body.check !== true
                 && !await overLimit(env, db, 'confirmar', account.localId, 5, 60)
-                && await sendLink(env, origin, 'confirmar', { requestType: 'VERIFY_EMAIL', idToken: data.idToken });
+                && await sendConfirmation(env, db, origin, {
+                    id: account.localId, email: account.email, name: (await readSignup(env, db, account.localId)).name, idToken: data.idToken
+                });
             return json({ error: 'Falta confirmar seu e-mail. Confira também o spam.', confirm: true, sent }, 403);
         }
-
-        const known = await db.prepare('SELECT id FROM customers WHERE id = ?').bind(account.localId).first();
-        if (!known) {
-            // Primeiro acesso: só agora, com o e-mail confirmado, o cadastro vira conta
-            const signup = await db.prepare('SELECT * FROM signups WHERE id = ?').bind(account.localId).first();
-            const profile = signup ? await unseal(env, account.localId, signup.data) : { name: '', phone: '' };
-            await createCustomer(env, db, account.localId, { ...profile, email: account.email });
-        }
-        return json({ ok: true }, 200, { 'Set-Cookie': await startSession(env, db, account.localId) });
+        return json({ ok: true }, 200, { 'Set-Cookie': await openAccount(env, db, account) });
     },
 
     async google({ env, db, body, origin }) {
@@ -87,7 +124,7 @@ const actions = {
         });
         if (!data?.localId || !data.email || !data.emailVerified || data.needConfirmation) return refuse('Não foi possível entrar com o Google.', 401);
 
-        const known = await db.prepare('SELECT id FROM customers WHERE id = ?').bind(data.localId).first();
+        const known = await isCustomer(db, data.localId);
         // Cadastro por senha que ninguém confirmou é descartado: pode ter sido feito por outra pessoa
         if (!known) await createCustomer(env, db, data.localId, { name: text(data.displayName, 80), email: data.email, phone: '' });
         return json({ ok: true }, 200, { 'Set-Cookie': await startSession(env, db, data.localId) });
@@ -103,10 +140,8 @@ const actions = {
         if (!EMAIL.test(email)) return refuse('Confira o e-mail.');
         if (!isPhone(phone)) return refuse('Confira o telefone com DDD.');
         if (cpf && !isCpf(cpf)) return refuse('Confira o CPF.');
-        if (password.length < 8 || password.length > 128) return refuse('A senha precisa ter 8 caracteres ou mais.');
-        if ([name.toLowerCase(), email, phone, cpf].includes(password.toLowerCase()) || /^(.)\1+$|^12345678|^senha123/i.test(password)) {
-            return refuse('Essa senha é fácil de adivinhar. Escolha outra.');
-        }
+        const problem = passwordProblem(password, [name.toLowerCase(), email, phone, cpf]);
+        if (problem) return refuse(problem);
         if (await overLimit(env, db, 'cadastrar', ip, 6, 60)) return refuse(TOO_MANY, 429);
 
         const { data, reason } = await firebase(env, 'signUp', { email, password, returnSecureToken: true });
@@ -117,7 +152,7 @@ const actions = {
             await db.prepare('DELETE FROM signups WHERE created_at < ?').bind(now - 7 * DAY).run();
             await db.prepare('INSERT OR REPLACE INTO signups (id, created_at, data) VALUES (?, ?, ?)')
                 .bind(data.localId, now, await seal(env, data.localId, profile)).run();
-            await sendLink(env, origin, 'confirmar', { requestType: 'VERIFY_EMAIL', idToken: data.idToken });
+            await sendConfirmation(env, db, origin, { id: data.localId, email, name, idToken: data.idToken });
         } else if (reason === 'WEAK_PASSWORD' || reason === 'PASSWORD_DOES_NOT_MEET_REQUIREMENTS') {
             return refuse('Escolha uma senha mais forte.');
         } else if (reason !== 'EMAIL_EXISTS') {
@@ -125,6 +160,42 @@ const actions = {
         }
         // E-mail já cadastrado recebe a mesma resposta, para não revelar quem é cliente
         return json({ ok: true });
+    },
+
+    // Botão da página confirmar.html: "token" é do e-mail da loja, "code" é do e-mail do Firebase
+    async confirmar({ env, db, body }) {
+        if (/^[0-9a-f]{64}$/.test(body.token)) {
+            const now = Date.now();
+            const { meta } = await db.prepare('UPDATE confirmations SET used_at = COALESCE(used_at, ?) WHERE id = ? AND created_at > ?')
+                .bind(now, await hashFor(env, 'confirmar', body.token), now - LINK_TIME).run();
+            return meta.changes ? json({ ok: true }) : refuse(OLD_LINK, 410);
+        }
+        if (!isCode(body.code)) return refuse(OLD_LINK, 410);
+        const { data } = await firebase(env, 'update', { oobCode: body.code });
+        return data ? json({ ok: true }) : refuse(OLD_LINK, 410);
+    },
+
+    // Confere o link de senha sem gastar e mostra de qual conta ele é
+    async codigo({ env, body }) {
+        if (!isCode(body.code)) return refuse(OLD_LINK, 410);
+        const { data } = await firebase(env, 'resetPassword', { oobCode: body.code });
+        return data?.requestType === 'PASSWORD_RESET' ? json({ ok: true, email: data.email }) : refuse(OLD_LINK, 410);
+    },
+
+    async novaSenha({ env, db, body }) {
+        if (!isCode(body.code)) return refuse(OLD_LINK, 410);
+        const password = typeof body.password === 'string' ? body.password : '';
+        const problem = passwordProblem(password);
+        if (problem) return refuse(problem);
+        const { data, reason } = await firebase(env, 'resetPassword', { oobCode: body.code, newPassword: password });
+        if (reason === 'WEAK_PASSWORD' || reason === 'PASSWORD_DOES_NOT_MEET_REQUIREMENTS') return refuse('Escolha uma senha mais forte.');
+        if (!data?.email) return refuse(OLD_LINK, 410);
+
+        const { data: login } = await firebase(env, 'signInWithPassword', { email: data.email, password, returnSecureToken: true });
+        if (!login) return json({ ok: true, open: false });
+        // Quem trocou a senha pode ter perdido a conta: todos os outros aparelhos saem
+        await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(login.localId).run();
+        return json({ ok: true, open: true }, 200, { 'Set-Cookie': await openAccount(env, db, { localId: login.localId, email: data.email }) });
     },
 
     async senha({ env, db, body, ip, origin }) {
@@ -177,6 +248,7 @@ const createCustomer = async (env, db, id, { cpfHash, ...data }) => {
         await saveCustomerData(env, db, { id, ...rest, phone: '' });
     }
     await db.prepare('DELETE FROM signups WHERE id = ?').bind(id).run();
+    await db.prepare('DELETE FROM confirmations WHERE user_id = ?').bind(id).run();
 };
 
 export const onRequestPost = async ({ request, env, data }) => {

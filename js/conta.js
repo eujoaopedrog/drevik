@@ -344,7 +344,8 @@ $('#account-leave-all').addEventListener('click', () => leave(true));
 // Chegada pelos links dos e-mails (?de=confirmar, ?de=senha) ou direto no cadastro (#criar)
 const from = new URLSearchParams(window.location.search).get('de');
 if (window.location.hash === '#criar') step = 'cadastrar';
-if (from) window.history.replaceState(null, '', window.location.pathname);
+if (window.location.hash === '#senha') step = 'senha';
+if (from || window.location.hash) window.history.replaceState(null, '', window.location.pathname);
 if (from === 'confirmar') channel?.postMessage('confirmou');
 refresh().then(() => {
     if (guest.hidden || !from) return;

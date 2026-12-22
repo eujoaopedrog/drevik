@@ -3,7 +3,7 @@
 // As senhas ficam no Firebase, do Google, e nunca passam pelo nosso banco.
 // O navegador guarda só um código sorteado, em um cookie que nenhum script lê.
 // =========================================
-import { DAY, hasAccounts, hashFor, seal, unseal } from './base.js';
+import { DAY, hasAccounts, hashFor, randomToken, seal, unseal } from './base.js';
 
 const COOKIE = '__Host-drevik';
 const SESSION_TIME = 30 * DAY;
@@ -16,7 +16,7 @@ const readCookie = (request) => (request.headers.get('Cookie') || '')
 
 // Só o resumo do código vai para o banco: uma cópia do banco não serve para entrar na conta de ninguém
 export const startSession = async (env, db, userId) => {
-    const token = [...crypto.getRandomValues(new Uint8Array(32))].map(n => n.toString(16).padStart(2, '0')).join('');
+    const token = randomToken();
     const now = Date.now();
     await db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run();
     await db.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)')

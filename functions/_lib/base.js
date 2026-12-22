@@ -10,6 +10,7 @@
 //                        Se ela mudar ou se perder, os dados antigos não abrem mais.
 //     FIREBASE_API_KEY   login por e-mail (sem ela, a loja vende, mas sem contas)
 //     GOOGLE_CLIENT_ID   botão "Entrar com o Google" (opcional)
+//     RESEND_API_KEY     e-mails com a cara da loja (sem ela, o Firebase manda o padrão dele)
 //     MELHOR_ENVIO_TOKEN frete calculado e etiquetas (sem ela, vale o frete fixo por região)
 //     MELHOR_ENVIO_EMAIL e-mail de contato que o Melhor Envio exige em cada consulta
 // =========================================
@@ -64,6 +65,8 @@ export const SCHEMA = [
         data TEXT NOT NULL
     )`,
     'CREATE TABLE IF NOT EXISTS signups (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, data TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS confirmations (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER)',
+    'CREATE INDEX IF NOT EXISTS confirmations_by_user ON confirmations (user_id)',
     'CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL)',
     'CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions (user_id)',
     `CREATE TABLE IF NOT EXISTS shipments (
@@ -87,6 +90,9 @@ export const openDb = async (env) => {
     }
     return env.DB;
 };
+
+// Código sorteado, impossível de adivinhar
+export const randomToken = () => [...crypto.getRandomValues(new Uint8Array(32))].map(n => n.toString(16).padStart(2, '0')).join('');
 
 // =========================================
 // CRIPTOGRAFIA
