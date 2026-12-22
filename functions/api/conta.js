@@ -31,9 +31,18 @@ export const onRequestGet = async ({ request, env }) => {
     });
 };
 
+// E-mail do Firebase com um botão para voltar à loja depois do link
+const sendLink = async (env, origin, from, request) => {
+    const { data, reason } = await firebase(env, 'sendOobCode', { ...request, continueUrl: `${origin}/conta.html?de=${from}` });
+    if (data) return true;
+    // Sem o domínio liberado no Firebase, o e-mail vai sem o botão de volta
+    if (!/DOMAIN|CONTINUE/.test(reason)) return false;
+    return Boolean((await firebase(env, 'sendOobCode', request)).data);
+};
+
 const actions = {
     // O mesmo aviso para qualquer erro: não revela se um e-mail, CPF ou telefone tem conta
-    async entrar({ env, db, body, ip }) {
+    async entrar({ env, db, body, ip, origin }) {
         const login = text(body.login, 120);
         const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
         if (!login || !password) return refuse('Preencha seu acesso e a senha.');
@@ -49,8 +58,11 @@ const actions = {
         const account = lookup?.users?.[0];
         if (!account || account.disabled) return refuse(WRONG_LOGIN, 401);
         if (!account.emailVerified) {
-            await firebase(env, 'sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: data.idToken });
-            return refuse('Falta confirmar seu e-mail. Enviamos o link de novo: confira também o spam.', 403);
+            // "check" só confere se o link já foi usado, sem mandar outro e-mail
+            const sent = body.check !== true
+                && !await overLimit(env, db, 'confirmar', account.localId, 5, 60)
+                && await sendLink(env, origin, 'confirmar', { requestType: 'VERIFY_EMAIL', idToken: data.idToken });
+            return json({ error: 'Falta confirmar seu e-mail. Confira também o spam.', confirm: true, sent }, 403);
         }
 
         const known = await db.prepare('SELECT id FROM customers WHERE id = ?').bind(account.localId).first();
@@ -81,7 +93,7 @@ const actions = {
         return json({ ok: true }, 200, { 'Set-Cookie': await startSession(env, db, data.localId) });
     },
 
-    async cadastrar({ env, db, body, ip }) {
+    async cadastrar({ env, db, body, ip, origin }) {
         const name = text(body.name, 80);
         const email = text(body.email, 120).toLowerCase();
         const phone = digits(body.phone);
@@ -105,7 +117,7 @@ const actions = {
             await db.prepare('DELETE FROM signups WHERE created_at < ?').bind(now - 7 * DAY).run();
             await db.prepare('INSERT OR REPLACE INTO signups (id, created_at, data) VALUES (?, ?, ?)')
                 .bind(data.localId, now, await seal(env, data.localId, profile)).run();
-            await firebase(env, 'sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: data.idToken });
+            await sendLink(env, origin, 'confirmar', { requestType: 'VERIFY_EMAIL', idToken: data.idToken });
         } else if (reason === 'WEAK_PASSWORD' || reason === 'PASSWORD_DOES_NOT_MEET_REQUIREMENTS') {
             return refuse('Escolha uma senha mais forte.');
         } else if (reason !== 'EMAIL_EXISTS') {
@@ -115,12 +127,12 @@ const actions = {
         return json({ ok: true });
     },
 
-    async senha({ env, db, body, ip }) {
+    async senha({ env, db, body, ip, origin }) {
         const login = text(body.login, 120);
         if (!login) return refuse('Escreva seu e-mail, CPF ou telefone.');
         if (await overLimit(env, db, 'senha', ip, 5, 60) || await overLimit(env, db, 'senha', login.toLowerCase(), 3, 60)) return refuse(TOO_MANY, 429);
         const email = await emailFor(env, db, login);
-        if (email && EMAIL.test(email)) await firebase(env, 'sendOobCode', { requestType: 'PASSWORD_RESET', email });
+        if (email && EMAIL.test(email)) await sendLink(env, origin, 'senha', { requestType: 'PASSWORD_RESET', email });
         return json({ ok: true });
     },
 

@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=23">
+    <link rel="stylesheet" href="style.css?v=24">
     <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
     <script type="speculationrules">
     { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
@@ -50,50 +50,102 @@
 
     <main id="main" class="help-page">
         <div class="account-page" id="account-page" aria-busy="true">
-            <h1 class="display help-title" id="account-title">Minha conta</h1>
+            <h1 class="display help-title" id="account-title" tabindex="-1">Minha conta</h1>
             <p id="account-notice" role="status"></p>
 
             <section id="account-guest" aria-label="Entrar ou criar conta" hidden>
-                <div id="google-box" hidden>
+                <div data-when="entrar">
+                    <p class="guest-lead">Acompanhe seus pedidos e use seus pontos.</p>
+                </div>
+                <div data-when="cadastrar" hidden>
+                    <p class="guest-lead">Já tem conta? <button type="button" class="link-btn" data-show="entrar">Entrar</button></p>
+                </div>
+                <ol class="order-steps guest-steps" data-when="cadastrar confirmar" aria-label="Etapas para criar a conta" hidden>
+                    <li>Seus dados</li>
+                    <li>Confirmar <span class="no-break">e-mail</span></li>
+                    <li>Conta pronta</li>
+                </ol>
+
+                <div class="guest-google" id="google-box" data-when="entrar cadastrar" hidden>
                     <div id="google-button"></div>
+                    <p class="form-hint" data-when="cadastrar" hidden>Com o Google, a conta fica pronta na hora, sem confirmar o e-mail.</p>
+                    <p class="guest-or">ou com seu e-mail</p>
                 </div>
-                <div class="account-tabs">
-                    <button type="button" data-show="entrar" aria-pressed="true">Entrar</button>
-                    <button type="button" data-show="cadastrar" aria-pressed="false">Criar conta</button>
-                </div>
-                <form class="order-form" id="login-form" data-form="entrar">
-                <label class="pay-field"><span>E-mail, CPF ou telefone</span>
-                    <input class="cep-input" name="login" autocomplete="username" maxlength="120" required></label>
-                <label class="pay-field"><span>Senha</span>
-                    <input class="cep-input" name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+
+                <form class="order-form" id="login-form" data-when="entrar">
+                    <label class="pay-field"><span>E-mail, CPF ou telefone</span>
+                        <input class="cep-input" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" required></label>
+                    <div class="pay-field">
+                        <label for="login-password">Senha</label>
+                        <div class="field-box"><input class="cep-input" id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" required><button type="button" class="field-toggle" data-reveal aria-pressed="false">Mostrar</button></div>
+                    </div>
                     <p class="pay-error" role="alert"></p>
-                    <button type="submit" class="btn btn-primary">Entrar</button>
+                    <button type="submit" class="btn btn-primary btn-block">Entrar</button>
                     <button type="button" class="link-btn" data-show="senha">Esqueci a senha</button>
+                    <div class="guest-new">
+                        <p>Primeira vez aqui?</p>
+                        <button type="button" class="btn btn-block" data-show="cadastrar">Criar conta</button>
+                    </div>
                 </form>
-                <form class="order-form" id="signup-form" data-form="cadastrar" hidden>
-                <label class="pay-field"><span>Nome completo</span>
-                    <input class="cep-input" name="name" autocomplete="name" maxlength="80" required></label>
-                <label class="pay-field"><span>E-mail</span>
-                    <input class="cep-input" name="email" type="email" autocomplete="email" maxlength="120" required></label>
-                <label class="pay-field"><span>Telefone com DDD</span>
-                    <input class="cep-input" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" placeholder="(00) 00000-0000" required></label>
-                <label class="pay-field"><span>CPF (opcional, para entrar com ele)</span>
-                    <input class="cep-input" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00"></label>
-                <label class="pay-field"><span>Senha, com 8 caracteres ou mais</span>
-                    <input class="cep-input" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+
+                <form class="order-form" id="signup-form" data-when="cadastrar" hidden>
+                    <label class="pay-field"><span>Nome completo</span>
+                        <input class="cep-input" name="name" autocomplete="name" maxlength="80" required></label>
+                    <div class="pay-field">
+                        <label for="signup-email">E-mail</label>
+                        <input class="cep-input" id="signup-email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" aria-describedby="signup-email-hint" required>
+                        <p class="form-hint" id="signup-email-hint">Vamos enviar um link para confirmar este e-mail. A conta só abre depois disso.</p>
+                        <p class="email-fix" id="email-fix" role="status" hidden></p>
+                    </div>
+                    <label class="pay-field"><span>Telefone com DDD</span>
+                        <input class="cep-input" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" placeholder="(00) 00000-0000" required></label>
+                    <div class="pay-field">
+                        <label for="signup-password">Senha</label>
+                        <div class="field-box"><input class="cep-input" id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="signup-password-hint" required><button type="button" class="field-toggle" data-reveal aria-pressed="false">Mostrar</button></div>
+                        <p class="form-hint" id="signup-password-hint">Use 8 caracteres ou mais.</p>
+                    </div>
+                    <details class="guest-more">
+                        <summary>Adicionar CPF (opcional)</summary>
+                        <label class="pay-field"><span>CPF, para também entrar com ele</span>
+                            <input class="cep-input" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00"></label>
+                    </details>
+                    <p class="pay-error" role="alert"></p>
+                    <button type="submit" class="btn btn-primary btn-block">Criar conta e receber o link</button>
                     <p class="form-hint">Ao criar a conta, você concorda com o <a href="ajuda.html#privacidade">uso dos seus dados</a> para entregar pedidos e somar pontos.</p>
-                    <p class="pay-error" role="alert"></p>
-                    <button type="submit" class="btn btn-primary">Criar conta</button>
                 </form>
-                <form class="order-form" id="reset-form" data-form="senha" hidden>
-                    <h2>Recuperar a senha</h2>
-                <label class="pay-field"><span>E-mail, CPF ou telefone da conta</span>
-                    <input class="cep-input" name="login" autocomplete="username" maxlength="120" required></label>
+
+                <div class="guest-verify" id="verify-box" data-when="confirmar" hidden>
+                    <p class="guest-lead">Abra o e-mail que enviamos e clique no link para ativar sua conta:</p>
+                    <p class="verify-email" id="verify-email"></p>
+                    <div class="verify-actions">
+                        <a class="btn btn-primary btn-block" id="verify-open" target="_blank" rel="noopener noreferrer" hidden></a>
+                        <button type="button" class="btn btn-block" id="verify-check">Já confirmei, entrar</button>
+                    </div>
+                    <p class="verify-status" id="verify-status" role="status"></p>
+                    <div class="verify-help">
+                        <h2>Não chegou?</h2>
+                        <p>Pode levar alguns minutos. Procure também no spam e na aba Promoções.</p>
+                        <p><button type="button" class="link-btn" id="verify-resend">Enviar de novo</button></p>
+                        <p><button type="button" class="link-btn" data-show="cadastrar">Corrigir o e-mail</button></p>
+                        <p><button type="button" class="link-btn" data-show="entrar">Já tinha conta? Entrar</button></p>
+                    </div>
+                </div>
+
+                <form class="order-form" id="reset-form" data-when="senha" hidden>
+                    <p class="guest-lead">Enviamos um link para você criar outra senha.</p>
+                    <label class="pay-field"><span>E-mail, CPF ou telefone da conta</span>
+                        <input class="cep-input" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" required></label>
                     <p class="pay-error" role="alert"></p>
-                    <button type="submit" class="btn btn-primary">Enviar link</button>
-                    <button type="button" class="link-btn" data-show="entrar">Voltar</button>
+                    <button type="submit" class="btn btn-primary btn-block">Enviar link</button>
+                    <button type="button" class="link-btn" data-show="entrar">Voltar para entrar</button>
                 </form>
+
+                <div class="guest-verify" data-when="enviado" hidden>
+                    <p class="guest-lead">Se houver uma conta com esses dados, o link para criar outra senha chega no e-mail dela em alguns minutos. Procure também no spam.</p>
+                    <button type="button" class="btn btn-primary btn-block" data-show="entrar">Voltar para entrar</button>
+                </div>
             </section>
+            <img class="guest-photo" id="guest-photo" src="img/galeria/the-process-costas-modelo.webp" width="1000" height="1250" alt="Camiseta The Process vista de trás, com a estampa de uma estrada que sobe a montanha" loading="lazy" hidden>
 
             <div id="account-home" hidden>
                 <section aria-labelledby="orders-heading">
@@ -173,6 +225,6 @@
     <script src="products.js?v=24"></script>
     <script src="script.js?v=24"></script>
     <script type="module" src="js/scroll.js?v=21"></script>
-    <script type="module" src="js/conta.js?v=21"></script>
+    <script type="module" src="js/conta.js?v=22"></script>
 </body>
 </html>
