@@ -8,7 +8,7 @@ import { DAY, EMAIL, TOO_MANY, canSell, clientAddress, digits, hashFor, json, op
 import { currentCustomer, saveCustomerData } from '../_lib/contas.js';
 import { PAY_TIME, PAY_TIME_WITH_POINTS, POINTS_BALANCE, pointsOf, reservedSince } from '../_lib/pedidos.js';
 
-const { products, store, findShipping, findDiscount } = globalThis.DREVIK_CATALOG;
+const { products, store, findShipping, findDiscount, hasFreeShipping } = globalThis.DREVIK_CATALOG;
 const MAX_QUANTITY = 10;
 
 const createCode = () => {
@@ -67,7 +67,7 @@ export const onRequestPost = async ({ request, env, data: { body } }) => {
 
     const account = await currentCustomer(env, db, request);
     const pieces = lines.reduce((sum, { product, quantity }) => sum + Math.round(product.price * 100) * quantity, 0);
-    const shipping = pieces >= store.freeShippingMin * 100 ? 0 : zone.price;
+    const shipping = hasFreeShipping(pieces / 100, lines.map(line => line.product.id)) ? 0 : zone.price;
     const discount = body.usePoints === true && account
         ? findDiscount(await pointsOf(db, account.id), pieces / 100)
         : { points: 0, value: 0 };

@@ -206,5 +206,26 @@ const PRODUCTS = [
     }
 ];
 
+// Pedido de R$ 1 para conferir o pagamento de verdade. Não aparece na loja nem na busca:
+// só abre em product?id=pedido-teste. Para desligar, troque isSoldOut para true.
+const TEST_PRODUCT = {
+    ...PRODUCTS[0],
+    id: 'pedido-teste',
+    slug: 'pedido-teste',
+    name: 'Pedido de teste',
+    price: 1,
+    isNew: false,
+    isSoldOut: false,
+    tagline: 'Só para testar o pagamento.',
+    story: 'Pedido de teste da loja. Nenhuma peça é enviada.',
+    description: ['Este item existe só para a loja testar o pagamento. Nenhuma peça é enviada.'],
+    details: ['Nenhuma peça é enviada']
+};
+const CATALOG = [...PRODUCTS, TEST_PRODUCT];
+
+// O pedido de teste sai sem frete, desde que esteja sozinho na sacola
+const hasFreeShipping = (subtotal, ids) =>
+    subtotal >= STORE.freeShippingMin || (ids.length > 0 && ids.every(id => id === TEST_PRODUCT.id));
+
 // A cobrança no servidor lê os preços daqui
-globalThis.DREVIK_CATALOG = { products: PRODUCTS, store: STORE, findShipping, findDiscount };
+globalThis.DREVIK_CATALOG = { products: CATALOG, hasFreeShipping, store: STORE, findShipping, findDiscount };

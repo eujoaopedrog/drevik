@@ -15,7 +15,7 @@ const $$ = (sel) => document.querySelectorAll(sel);
 const whatsappUrl = (text) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 // Texto que veio de fora do catálogo nunca entra na página como HTML
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const findProduct = (id) => PRODUCTS.find(p => p.id === id);
+const findProduct = (id) => CATALOG.find(p => p.id === id);
 const colors0IsDark = (product) => product.colors[0].name === 'Preto';
 
 const HEART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>';
@@ -488,7 +488,7 @@ const summarizeCart = (lines) => {
     const saving = available.reduce((sum, { product, quantity }) =>
         sum + (product.oldPrice ? (product.oldPrice - product.price) * quantity : 0), 0);
     const pieces = available.reduce((sum, line) => sum + line.quantity, 0);
-    const freeShipping = subtotal >= FREE_SHIPPING_MIN;
+    const freeShipping = hasFreeShipping(subtotal, available.map(line => line.id));
     // null: falta um CEP válido para calcular
     const shipping = freeShipping ? 0 : findShipping($('#cep-input').value)?.price ?? null;
     const points = findDiscount(account?.user?.points || 0, subtotal);
@@ -1445,7 +1445,7 @@ if (productLayout) {
                     </div>
                     ${product.isSoldOut ? '' : '<button type="button" class="btn btn-block" id="btn-buy-now">Comprar agora</button>'}
                     <ul class="product-hints">
-                        <li>O pedido abre uma mensagem pronta. Pagamento e frete são combinados por lá.</li>
+                        <li>Pix, boleto ou cartão, na página do Mercado Pago. O frete aparece na sacola, pelo CEP.</li>
                         ${pairForFreeShipping ? '<li>Levando duas peças, o frete sai grátis.</li>' : ''}
                     </ul>
                     <button type="button" class="share-btn" id="share-product">Compartilhar esta peça</button>
@@ -1621,7 +1621,7 @@ if (productLayout) {
         });
 
         const position = PRODUCTS.indexOf(product);
-        const related = [...PRODUCTS.slice(position + 1), ...PRODUCTS.slice(0, position)];
+        const related = [...PRODUCTS.slice(position + 1), ...PRODUCTS.slice(0, Math.max(0, position))];
 
         relatedSection.hidden = false;
         $('#related-grid').innerHTML = related.map(product => productCardHTML(product)).join('');
