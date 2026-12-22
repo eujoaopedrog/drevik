@@ -12,13 +12,23 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body data-page="panel">
     <main class="panel-page">
         <header>
-            <h1>Pedidos</h1>
-            <a href="index.html">Ver a loja</a>
+            <h1>Painel</h1>
+            <nav class="panel-views" id="panel-views" aria-label="Áreas do painel" hidden>
+                <button type="button" class="filter-btn active" aria-pressed="true" data-view="orders">Pedidos</button>
+                <button type="button" class="filter-btn" aria-pressed="false" data-view="labels">Etiquetas</button>
+                <button type="button" class="filter-btn" aria-pressed="false" data-view="summary">Resumo</button>
+                <button type="button" class="filter-btn" aria-pressed="false" data-view="shipping">Envio</button>
+            </nav>
+            <div class="panel-links">
+                <button type="button" class="filter-btn" id="panel-refresh" hidden>Atualizar</button>
+                <button type="button" class="filter-btn" id="panel-exit" hidden>Sair</button>
+                <a href="index.html">Ver a loja</a>
+            </div>
         </header>
         <p id="panel-message" role="status"></p>
         <form id="panel-login">
@@ -27,17 +37,134 @@
             </label>
             <button type="submit" class="btn btn-primary">Entrar</button>
         </form>
-        <section id="panel-board" hidden>
-            <div class="panel-tools">
-                <div id="panel-filters"></div>
+
+        <section id="panel-orders-view" aria-label="Pedidos" hidden>
+            <form class="orders-search" id="panel-search" role="search">
+                <label class="orders-search-text">Buscar
+                    <input type="search" name="text" autocomplete="off" placeholder="Nome, telefone, e-mail, cidade, código ou peça">
+                </label>
+                <label>Período
+                    <select name="period">
+                        <option value="0">Desde o início</option>
+                        <option value="1">Hoje</option>
+                        <option value="7">Últimos 7 dias</option>
+                        <option value="30">Últimos 30 dias</option>
+                        <option value="90">Últimos 90 dias</option>
+                    </select>
+                </label>
+                <label>Peça
+                    <select name="product"><option value="">Todas</option></select>
+                </label>
+                <label>Tamanho
+                    <select name="size"><option value="">Todos</option></select>
+                </label>
+                <label>Ordem
+                    <select name="sort">
+                        <option value="new">Mais novos</option>
+                        <option value="old">Mais antigos</option>
+                        <option value="high">Maior valor</option>
+                        <option value="low">Menor valor</option>
+                    </select>
+                </label>
+            </form>
+            <div class="panel-tabs" id="panel-filters"></div>
+            <div class="panel-result">
+                <p id="panel-count" role="status"></p>
                 <div>
-                    <button type="button" class="filter-btn" id="panel-refresh">Atualizar</button>
-                    <button type="button" class="filter-btn" id="panel-exit">Sair</button>
+                    <button type="button" class="filter-btn" id="panel-clear">Limpar filtros</button>
+                    <button type="button" class="filter-btn" id="panel-export">Baixar planilha</button>
+                    <button type="button" class="filter-btn" id="panel-remove-all">Excluir</button>
                 </div>
             </div>
             <div id="panel-orders"></div>
+            <button type="button" class="btn" id="panel-more">Mostrar mais</button>
         </section>
+
+        <section id="panel-summary-view" aria-label="Resumo de vendas" hidden>
+            <div class="panel-tabs" id="summary-periods"></div>
+            <div id="summary"></div>
+        </section>
+
+        <section id="panel-labels-view" aria-label="Etiquetas" hidden>
+            <p id="labels-warning"></p>
+            <div id="labels"></div>
+        </section>
+
+        <section id="panel-shipping-view" aria-label="Dados de envio" hidden>
+            <form id="shipping-form">
+                <p id="shipping-status"></p>
+                <h2>Remetente</h2>
+                <div class="shipping-fields">
+                <label>Nome ou razão social
+                    <input name="name" maxlength="80" autocomplete="off" required>
+                </label>
+                <label>CPF ou CNPJ
+                    <input name="document" inputmode="numeric" maxlength="18" autocomplete="off" required>
+                </label>
+                <label>Telefone com DDD
+                    <input name="phone" inputmode="tel" maxlength="16" autocomplete="off" required>
+                </label>
+                <label>E-mail
+                    <input name="email" type="email" maxlength="120" autocomplete="off">
+                </label>
+                <label>CEP
+                    <input name="cep" inputmode="numeric" maxlength="9" autocomplete="off" required>
+                </label>
+                <label>Rua
+                    <input name="street" maxlength="80" autocomplete="off" required>
+                </label>
+                <label>Número
+                    <input name="number" maxlength="10" autocomplete="off" required>
+                </label>
+                <label>Complemento
+                    <input name="complement" maxlength="40" autocomplete="off">
+                </label>
+                <label>Bairro
+                    <input name="district" maxlength="50" autocomplete="off" required>
+                </label>
+                <label>Cidade
+                    <input name="city" maxlength="50" autocomplete="off" required>
+                </label>
+                <label>Estado
+                    <input name="uf" maxlength="2" placeholder="PR" autocomplete="off" required>
+                </label>
+                </div>
+                <h2>Uma peça embalada</h2>
+                <div class="shipping-fields">
+                <label>Peso, em gramas
+                    <input name="weight" type="number" min="50" max="5000" required>
+                </label>
+                <label>Altura, em cm
+                    <input name="height" type="number" min="1" max="60" required>
+                </label>
+                <label>Largura, em cm
+                    <input name="width" type="number" min="11" max="60" required>
+                </label>
+                <label>Comprimento, em cm
+                    <input name="length" type="number" min="16" max="100" required>
+                </label>
+                <label>Dias úteis para preparar
+                    <input name="prepDays" type="number" min="0" max="30" required>
+                </label>
+                </div>
+                <h2>Formas de envio</h2>
+                <div class="shipping-services" id="shipping-services"></div>
+                <button type="submit" class="btn btn-primary">Salvar dados de envio</button>
+            </form>
+        </section>
+
+        <dialog class="panel-confirm" id="panel-confirm" aria-labelledby="confirm-title">
+            <form method="dialog">
+                <h2 id="confirm-title"></h2>
+                <p id="confirm-text"></p>
+                <div>
+                    <button type="submit" class="btn" value="no" id="confirm-no"></button>
+                    <button type="submit" class="btn btn-primary" value="yes" id="confirm-yes"></button>
+                </div>
+            </form>
+        </dialog>
     </main>
-    <script type="module" src="js/painel.js?v=21"></script>
+    <script src="products.js?v=24"></script>
+    <script type="module" src="js/painel.js?v=22"></script>
 </body>
 </html>

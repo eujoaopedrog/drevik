@@ -5,6 +5,7 @@
 // =========================================
 import { DAY, EMAIL, TOO_MANY, clientAddress, digits, hasAccounts, hashFor, json, openDb, overLimit, refuse, seal, text, unseal } from '../_lib/base.js';
 import { currentCustomer, emailFor, endCookie, endSession, firebase, isCpf, saveCustomerData, saveIdentity, startSession } from '../_lib/contas.js';
+import { syncShipments } from '../_lib/envio.js';
 import { CODE_PATTERN, pointsOf, publicOrder, syncOpenOrders } from '../_lib/pedidos.js';
 
 const WRONG_LOGIN = 'Não encontramos uma conta com esses dados. Confira e tente de novo.';
@@ -20,12 +21,13 @@ export const onRequestGet = async ({ request, env }) => {
     const list = () => db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 100').bind(customer.id).all();
     let { results } = await list();
     if (await syncOpenOrders(env, db, results, 4)) ({ results } = await list());
+    if (await syncShipments(env, db, results)) ({ results } = await list());
     const points = await pointsOf(db, customer.id);
-    const { name, email, phone, cpfEnd, cep, address } = customer;
+    const { name, email, phone, cpfEnd, cep, address, place } = customer;
     return json({
         active: true,
         google,
-        user: { name, email, phone, cpfEnd, cep, address, points, orders: await Promise.all(results.map(row => publicOrder(env, row))) }
+        user: { name, email, phone, cpfEnd, cep, address, place, points, orders: await Promise.all(results.map(row => publicOrder(env, row))) }
     });
 };
 

@@ -10,6 +10,8 @@
 //                        Se ela mudar ou se perder, os dados antigos não abrem mais.
 //     FIREBASE_API_KEY   login por e-mail (sem ela, a loja vende, mas sem contas)
 //     GOOGLE_CLIENT_ID   botão "Entrar com o Google" (opcional)
+//     MELHOR_ENVIO_TOKEN frete calculado e etiquetas (sem ela, vale o frete fixo por região)
+//     MELHOR_ENVIO_EMAIL e-mail de contato que o Melhor Envio exige em cada consulta
 // =========================================
 export const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
     status,
@@ -23,7 +25,7 @@ export const canSell = (env) => Boolean(hasDatabase(env) && env.MP_ACCESS_TOKEN 
 export const hasAccounts = (env) => Boolean(hasDatabase(env) && env.FIREBASE_API_KEY);
 
 export const text = (value, max) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
-export const digits = (value) => text(value, 40).replace(/\D/g, '');
+export const digits = (value) => text(value, 60).replace(/\D/g, '');
 
 export const EMAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/;
 
@@ -64,6 +66,16 @@ export const SCHEMA = [
     'CREATE TABLE IF NOT EXISTS signups (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, data TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL)',
     'CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions (user_id)',
+    `CREATE TABLE IF NOT EXISTS shipments (
+        code TEXT PRIMARY KEY,
+        me_id TEXT UNIQUE,
+        status TEXT NOT NULL,
+        cost INTEGER,
+        busy_until INTEGER NOT NULL DEFAULT 0,
+        checked_at INTEGER NOT NULL DEFAULT 0
+    )`,
+    'CREATE TABLE IF NOT EXISTS settings (id TEXT PRIMARY KEY, data TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS quotes (id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, data TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS limits (id TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)'
 ];
 

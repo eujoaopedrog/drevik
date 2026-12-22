@@ -23,13 +23,16 @@ const PAYMENT_NAMES = {
     charged_back: 'devolvido'
 };
 
+const askMercadoPago = (env, path, options = {}) => fetch(`https://api.mercadopago.com/v1/orders/${path}`, {
+    ...options,
+    headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, ...options.headers },
+    signal: AbortSignal.timeout(12000)
+});
+
 // Confere a cobrança direto no Mercado Pago e atualiza o pedido
 export const syncOrder = async (env, db, order) => {
     if (!order.mp_id) return;
-    const response = await fetch(`https://api.mercadopago.com/v1/orders/${order.mp_id}`, {
-        headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}` },
-        signal: AbortSignal.timeout(12000)
-    });
+    const response = await askMercadoPago(env, order.mp_id);
     if (!response.ok) throw new Error(`Mercado Pago respondeu ${response.status}`);
 
     const data = await response.json();
@@ -61,9 +64,37 @@ export const syncOpenOrders = async (env, db, orders, max) => {
     return open.length > 0;
 };
 
+// Exclui um pedido que ninguém pagou. A cobrança é cancelada antes no Mercado Pago:
+// sem isso, o cliente ainda poderia pagar um pedido que não existe mais.
+// Devolve o motivo quando não dá para excluir, ou null quando excluiu.
+export const removeUnpaid = async (env, db, code) => {
+    const order = await findOrder(db, code);
+    if (!order) return null;
+    if (!['aguardando', 'recusado'].includes(order.payment)) return 'Só dá para excluir pedido sem pagamento.';
+    if (order.mp_id) {
+        const response = await askMercadoPago(env, order.mp_id);
+        if (!response.ok && response.status !== 404) return 'O Mercado Pago não respondeu. Tente de novo em alguns minutos.';
+        const status = response.ok ? (await response.json()).status : 'canceled';
+        if (['processed', 'refunded', 'charged_back'].includes(status)) {
+            await syncOrder(env, db, order);
+            return 'Este pedido acabou de ser pago.';
+        }
+        if (!['canceled', 'expired'].includes(status)) {
+            const canceled = await askMercadoPago(env, `${order.mp_id}/cancel`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Idempotency-Key': crypto.randomUUID() }
+            });
+            // Cobrança recusada já não pode ser paga, mesmo que o cancelamento não seja aceito
+            if (!canceled.ok && status !== 'failed') return 'O Mercado Pago não deixou cancelar esta cobrança agora.';
+        }
+    }
+    const { meta } = await db.prepare("DELETE FROM orders WHERE code = ? AND payment IN ('aguardando', 'recusado')").bind(code).run();
+    return meta.changes ? null : 'O pedido mudou. Atualize a lista.';
+};
+
 // O que o cliente pode ver: sem nome, telefone ou endereço
 export const publicOrder = async (env, order) => {
-    const { items, shipping, discount } = await unseal(env, order.code, order.data);
+    const { items, shipping, delivery, discount } = await unseal(env, order.code, order.data);
     const paid = order.payment === 'pago';
     const canPay = order.payment === 'aguardando' && !order.payment_id;
     const payTime = order.points_used ? PAY_TIME_WITH_POINTS : PAY_TIME;
@@ -77,6 +108,8 @@ export const publicOrder = async (env, order) => {
         payUrl: canPay && Date.now() - order.created_at < payTime ? order.pay_url : null,
         total: order.total / 100,
         shipping,
+        // Opção de frete escolhida, sem o custo da loja
+        delivery: delivery ? { name: delivery.name, days: delivery.days } : null,
         discount: discount || 0,
         points: paid ? order.points_earned : 0,
         items

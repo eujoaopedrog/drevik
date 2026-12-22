@@ -15,7 +15,7 @@ const $$ = (sel) => document.querySelectorAll(sel);
 const whatsappUrl = (text) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 // Texto que veio de fora do catálogo nunca entra na página como HTML
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const findProduct = (id) => CATALOG.find(p => p.id === id);
+const findProduct = (id) => PRODUCTS.find(p => p.id === id);
 const colors0IsDark = (product) => product.colors[0].name === 'Preto';
 
 const HEART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>';
@@ -87,6 +87,7 @@ document.body.insertAdjacentHTML('beforeend', `
                     </div>
                     <input type="text" class="cep-input" id="cep-input" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000">
                     <p class="cep-result" id="cep-result" aria-live="polite"></p>
+                    <fieldset class="delivery-options" id="cart-delivery" hidden></fieldset>
                 </div>
                 <div class="cart-section">
                     <div class="cart-section-head">
@@ -124,15 +125,31 @@ document.body.insertAdjacentHTML('beforeend', `
             <div class="panel-body pay-fields">
                 <label class="pay-field"><span>Nome completo</span>
                     <input class="cep-input" name="name" autocomplete="name" maxlength="80" required data-error="Escreva seu nome completo."></label>
+                <label class="pay-field"><span>CPF</span>
+                    <input class="cep-input" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required data-error="Confira o CPF: a transportadora exige na etiqueta."></label>
                 <label class="pay-field"><span>E-mail</span>
                     <input class="cep-input" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" required data-error="Confira o e-mail."></label>
                 <label class="pay-field"><span>WhatsApp com DDD</span>
                     <input class="cep-input" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" placeholder="(00) 00000-0000" required data-error="Confira o número com DDD."></label>
                 <label class="pay-field"><span>CEP</span>
                     <input class="cep-input" name="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" required data-error="Confira o CEP: são 8 números."></label>
-                <p class="cep-result" id="pay-cep-result" aria-live="polite"></p>
-                <label class="pay-field"><span>Rua, número e complemento</span>
-                    <input class="cep-input" name="address" autocomplete="street-address" maxlength="160" required data-error="Escreva a rua e o número."></label>
+                <fieldset class="delivery-options" id="pay-delivery" hidden></fieldset>
+                <label class="pay-field"><span>Rua</span>
+                    <input class="cep-input" name="street" autocomplete="address-line1" maxlength="80" required data-error="Escreva o nome da rua."></label>
+                <div class="pay-pair">
+                <label class="pay-field"><span>Número</span>
+                    <input class="cep-input" name="number" autocomplete="off" maxlength="10" placeholder="Ou S/N" required data-error="Escreva o número, ou S/N."></label>
+                <label class="pay-field"><span>Complemento</span>
+                    <input class="cep-input" name="complement" autocomplete="address-line2" maxlength="40" placeholder="Opcional"></label>
+                </div>
+                <label class="pay-field"><span>Bairro</span>
+                    <input class="cep-input" name="district" autocomplete="address-level3" maxlength="50" required data-error="Escreva o bairro."></label>
+                <div class="pay-pair pay-city">
+                <label class="pay-field"><span>Cidade</span>
+                    <input class="cep-input" name="city" autocomplete="address-level2" maxlength="50" required data-error="Escreva a cidade."></label>
+                <label class="pay-field"><span>Estado</span>
+                    <input class="cep-input" name="uf" autocomplete="address-level1" maxlength="2" placeholder="PR" required data-error="Escreva a sigla do estado, como PR."></label>
+                </div>
             </div>
             <div class="cart-footer">
                 <dl class="cart-summary">
@@ -488,12 +505,11 @@ const summarizeCart = (lines) => {
     const saving = available.reduce((sum, { product, quantity }) =>
         sum + (product.oldPrice ? (product.oldPrice - product.price) * quantity : 0), 0);
     const pieces = available.reduce((sum, line) => sum + line.quantity, 0);
-    const freeShipping = hasFreeShipping(subtotal, available.map(line => line.id));
-    // null: falta um CEP válido para calcular
-    const shipping = freeShipping ? 0 : findShipping($('#cep-input').value)?.price ?? null;
+    // null: falta o CEP, ou o frete ainda está sendo calculado
+    const shipping = chosenOption()?.price ?? null;
     const points = findDiscount(account?.user?.points || 0, subtotal);
     const discount = $('#pay-points').checked ? points.value : 0;
-    return { available, subtotal, saving, pieces, freeShipping, shipping, points, discount, total: subtotal - discount + (shipping ?? 0) };
+    return { available, subtotal, saving, pieces, shipping, points, discount, total: subtotal - discount + (shipping ?? 0) };
 };
 
 // CEP de entrega: define o frete e adianta o endereço do pagamento
@@ -526,7 +542,11 @@ const lookupCep = async (digits) => {
             result.classList.add('is-error');
         } else {
             const city = `${data.localidade}/${data.uf}`;
-            delivery = { cep, address: [data.logradouro, data.bairro, city].filter(Boolean).join(', ') };
+            delivery = {
+                cep,
+                address: [data.logradouro, data.bairro, city].filter(Boolean).join(', '),
+                place: { street: data.logradouro || '', district: data.bairro || '', city: data.localidade || '', uf: data.uf || '' }
+            };
             result.textContent = delivery.address;
         }
     } catch {
@@ -576,15 +596,98 @@ noteInput.addEventListener('input', () => {
     updateNoteCount();
 });
 
-const shippingLabel = (shipping, empty) => shipping === null ? empty : shipping ? formatPrice(shipping) : 'Grátis';
+// =========================================
+// OPÇÕES DE FRETE: o servidor calcula, a pessoa escolhe
+// =========================================
+const NO_QUOTE = { key: '', state: 'empty', options: [], error: '' };
+let quote = NO_QUOTE;
+let quoteTimer = 0;
+let chosenDelivery = '';
+const chosenOption = () => quote.options.find(option => option.id === chosenDelivery) || quote.options[0] || null;
+const daysText = (days) => days === null ? '' : days === 1 ? 'até 1 dia útil' : `até ${days} dias úteis`;
+
+const fetchQuote = async (key, cep, items) => {
+    let next;
+    try {
+        const response = await fetch('/api/frete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cep, items })
+        });
+        const data = await response.json().catch(() => ({}));
+        next = response.ok && data.options?.length
+            ? { key, state: 'ready', options: data.options, error: '' }
+            : { key, state: 'error', options: [], error: data.error || 'Não foi possível calcular o frete.' };
+    } catch {
+        next = { key, state: 'error', options: [], error: 'Não foi possível calcular o frete. Confira a internet.' };
+    }
+    // A sacola ou o CEP mudou enquanto o cálculo rodava: essa resposta já não vale
+    if (quote.key !== key) return;
+    quote = next;
+    renderTotals();
+};
+
+const refreshQuote = (lines) => {
+    const cep = cepInput.value.replace(/\D/g, '');
+    const items = lines.filter(isLineAvailable).map(({ id, size, quantity }) => ({ id, size, quantity }));
+    if (cep.length !== 8 || !items.length) {
+        clearTimeout(quoteTimer);
+        quote = NO_QUOTE;
+        return;
+    }
+    const key = `${cep}|${items.map(item => `${item.id}-${item.size}-${item.quantity}`).sort().join('|')}`;
+    if (quote.key === key) return;
+    quote = { key, state: 'loading', options: [], error: '' };
+    // Espera a pessoa terminar de mexer na quantidade antes de consultar
+    clearTimeout(quoteTimer);
+    quoteTimer = setTimeout(fetchQuote, 350, key, cep, items);
+};
+
+const renderDelivery = (box) => {
+    const { state, options, error, key } = quote;
+    box.hidden = state === 'empty';
+    const version = `${key}|${state}`;
+    if (box.dataset.version !== version) {
+        box.dataset.version = version;
+        box.innerHTML = state === 'loading' ? '<p role="status">Calculando o frete...</p>'
+            : state === 'error' ? `<p role="alert">${escapeHTML(error)} <button type="button" data-requote>Tentar de novo</button></p>`
+                : `<legend>Forma de entrega</legend>${options.map(option => `
+                    <label class="delivery-option">
+                        <input type="radio" name="${box.id}" value="${escapeHTML(option.id)}">
+                        <span>${escapeHTML(option.name)}<small>${daysText(option.days)}</small></span>
+                        <strong>${option.price ? formatPrice(option.price) : 'Grátis'}</strong>
+                    </label>`).join('')}`;
+    }
+    box.querySelectorAll('input').forEach(input => { input.checked = input.value === chosenOption()?.id; });
+};
+
+['#cart-delivery', '#pay-delivery'].forEach(id => {
+    $(id).addEventListener('change', (event) => {
+        event.stopPropagation();
+        chosenDelivery = event.target.value;
+        renderTotals();
+    });
+    $(id).addEventListener('click', (event) => {
+        if (!event.target.closest('[data-requote]')) return;
+        quote = NO_QUOTE;
+        renderTotals();
+    });
+});
+
+const shippingLabel = (shipping) => {
+    if (shipping !== null) return shipping ? formatPrice(shipping) : 'Grátis';
+    return { empty: 'Informe o CEP', loading: 'Calculando...' }[quote.state] || 'Não calculado';
+};
 
 // Valores do pedido, na sacola e na entrega
 const renderTotals = () => {
-    const { subtotal, shipping, freeShipping, points, discount, total } = summarizeCart(getCartLines());
-    const cepReady = cepInput.value.length === 9;
-    const label = shippingLabel(shipping, cepReady ? 'CEP não encontrado' : 'Informe o CEP');
+    refreshQuote(getCartLines());
+    renderDelivery($('#cart-delivery'));
+    renderDelivery($('#pay-delivery'));
+    const { subtotal, shipping, points, discount, total } = summarizeCart(getCartLines());
+    const label = shippingLabel(shipping);
     $('#cart-shipping').textContent = label;
-    $('#cart-shipping').classList.toggle('is-free', freeShipping);
+    $('#cart-shipping').classList.toggle('is-free', shipping === 0);
     $('#pay-shipping').textContent = label;
     $('#cart-total').textContent = formatPrice(total);
     $('#pay-total').textContent = formatPrice(total);
@@ -819,36 +922,63 @@ const formatCep = (value) => {
     return cep.length > 5 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep;
 };
 
-// O endereço achado pelo CEP da sacola aparece aqui também
-const syncPayCep = () => {
-    $('#pay-cep-result').textContent = $('#cep-result').textContent;
+// O CEP preenche rua, bairro, cidade e estado. Cada CEP preenche uma vez só,
+// para não apagar o que a pessoa corrigiu.
+let filledCep = '';
+const fillPlace = () => {
+    if (!delivery?.place || delivery.cep === filledCep) return;
+    if (filledCep) payFields.number.value = payFields.complement.value = '';
+    filledCep = delivery.cep;
+    Object.entries(delivery.place).forEach(([key, value]) => { payFields[key].value = value; });
 };
-new MutationObserver(syncPayCep).observe($('#cep-result'), { childList: true });
+new MutationObserver(fillPlace).observe($('#cep-result'), { childList: true });
+
+const isCpf = (value) => {
+    const cpf = value.replace(/\D/g, '');
+    if (cpf.length !== 11 || /^(.)\1+$/.test(cpf)) return false;
+    const digit = (size) => [...cpf.slice(0, size)].reduce((sum, n, i) => sum + n * (size + 1 - i), 0) * 10 % 11 % 10;
+    return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10]);
+};
+const formatCpf = (value) => value.replace(/\D/g, '').slice(0, 11)
+    .replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
 
 const fieldValid = (field) => {
     const digits = field.value.replace(/\D/g, '').length;
     if (field.name === 'phone') return digits === 10 || digits === 11;
     if (field.name === 'cep') return Boolean(findShipping(field.value));
     if (field.name === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(field.value.trim());
-    return field.value.trim().length >= (field.name === 'address' ? 5 : 3);
+    if (field.name === 'cpf') return isCpf(field.value);
+    if (field.name === 'uf') return /^[a-z]{2}$/i.test(field.value.trim());
+    const min = { complement: 0, number: 1, district: 2, city: 2 }[field.name] ?? 3;
+    return field.value.trim().length >= min;
+};
+
+// Endereço da última compra: só serve se o CEP ainda for o mesmo
+const fillSaved = (place, cep) => {
+    if (!place?.street || filledCep || formatCep(cep || '') !== cepInput.value) return;
+    filledCep = cepInput.value;
+    ['street', 'number', 'complement', 'district', 'city', 'uf'].forEach(key => { payFields[key].value = place[key] || ''; });
 };
 
 const openPay = () => {
     try {
         const saved = JSON.parse(localStorage.getItem(CUSTOMER_STORAGE_KEY)) || {};
-        ['name', 'email', 'phone', 'address'].forEach(key => { payFields[key].value ||= saved[key] || ''; });
+        ['name', 'email', 'phone'].forEach(key => { payFields[key].value ||= saved[key] || ''; });
+        fillSaved(saved.place, saved.cep);
     } catch { /* sem dados salvos, começa em branco */ }
     payFields.cep.value = cepInput.value;
-    syncPayCep();
+    fillPlace();
+    // CEP guardado por uma versão antiga da loja: busca o endereço de novo
+    if (cepInput.value.length === 9 && !delivery?.place) lookupCep(cepInput.value.replace(/\D/g, ''));
     // Quem tem conta não digita tudo de novo
     loadAccount().then(({ user }) => {
         if (!user) return;
         payFields.name.value ||= user.name || '';
         payFields.email.value ||= user.email || '';
         payFields.phone.value ||= user.phone || '';
-        payFields.address.value ||= user.address || '';
         if (!payFields.cep.value && user.cep) {
-            payFields.cep.value = formatCep(user.cep);
+            payFields.cep.value = cepInput.value = formatCep(user.cep);
+            fillSaved(user.place, user.cep);
             payFields.cep.dispatchEvent(new Event('input', { bubbles: true }));
         }
         renderTotals();
@@ -866,8 +996,11 @@ payForm.addEventListener('input', (e) => {
         renderTotals();
         return;
     }
+    if (e.target.type === 'radio') return;
     e.target.removeAttribute('aria-invalid');
     $('#pay-error').textContent = '';
+    if (e.target.name === 'cpf') e.target.value = formatCpf(e.target.value);
+    if (e.target.name === 'uf') e.target.value = e.target.value.toUpperCase();
     if (e.target.name !== 'cep') return;
     e.target.value = formatCep(e.target.value);
     cepInput.value = e.target.value;
@@ -891,14 +1024,17 @@ payForm.addEventListener('submit', async (e) => {
         return;
     }
 
-    const { available: lines, discount, total } = summarizeCart(getCartLines());
+    const { available: lines, discount, total, shipping } = summarizeCart(getCartLines());
+    if (shipping === null) {
+        $('#pay-error').textContent = quote.state === 'loading' ? 'Espere o cálculo do frete terminar.' : 'Falta calcular o frete. Confira o CEP.';
+        return;
+    }
+    const place = Object.fromEntries(['street', 'number', 'complement', 'district', 'city', 'uf'].map(key => [key, payFields[key].value.trim()]));
     const customer = {
         name: payFields.name.value.trim(),
         email: payFields.email.value.trim(),
         phone: payFields.phone.value.trim(),
-        cep: payFields.cep.value,
-        address: payFields.address.value.trim(),
-        city: delivery?.address || ''
+        cep: payFields.cep.value
     };
     setPaying(true);
     try {
@@ -907,17 +1043,26 @@ payForm.addEventListener('submit', async (e) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 items: lines.map(({ id, size, quantity }) => ({ id, size, quantity })),
-                customer,
+                customer: { ...customer, ...place, cpf: payFields.cpf.value },
+                delivery: chosenOption().id,
                 note: noteInput.value.trim(),
                 usePoints: discount > 0,
                 total
             })
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.url) throw new Error(data.error);
+        if (!response.ok || !data.url) {
+            // Preço ou frete mudou: calcula de novo antes da próxima tentativa
+            if (response.status === 409) {
+                quote = NO_QUOTE;
+                renderTotals();
+            }
+            throw new Error(data.error);
+        }
         // Este aparelho lembra do pedido e mostra em Meus pedidos sem pedir o código
         try {
-            localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(customer));
+            // O CPF não fica guardado no aparelho
+            localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify({ ...customer, place }));
             localStorage.setItem(LAST_ORDER_KEY, JSON.stringify({ code: data.code, cart: getCart() }));
         } catch { /* sem storage, o pedido é encontrado pelo código */ }
         writeList(ORDERS_KEY, [{ code: data.code, phone: customer.phone }, ...readList(ORDERS_KEY)].slice(0, 10));
@@ -977,11 +1122,11 @@ const ORDER_PROBLEMS = {
 
 const trackingHTML = (tracking) => /^[A-Z]{2}\d{9}[A-Z]{2}$/.test(tracking)
     ? `<a class="btn" href="https://rastreamento.correios.com.br/app/index.php?objetos=${tracking}" target="_blank" rel="noopener">Rastrear ${tracking}</a>`
-    : `<p>Código de rastreio: <strong>${escapeHTML(tracking)}</strong></p>`;
+    : `<a class="btn" href="https://www.melhorrastreio.com.br/app/${encodeURIComponent(tracking)}" target="_blank" rel="noopener">Rastrear ${escapeHTML(tracking)}</a>`;
 
 const longDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
-const orderHTML = ({ code, createdAt, payment, stage, tracking, eta, payUrl, items, shipping, discount, points, total }) => {
+const orderHTML = ({ code, createdAt, payment, stage, tracking, eta, payUrl, items, shipping, delivery: way, discount, points, total }) => {
     const current = payment === 'pago' ? ORDER_STAGES[stage] ?? 1 : -1;
     return `
         <article class="order-card">
@@ -993,11 +1138,12 @@ const orderHTML = ({ code, createdAt, payment, stage, tracking, eta, payUrl, ite
                 <ol class="order-steps" aria-label="Etapas do pedido">
                     ${ORDER_STEPS.map((step, i) => `<li class="${i <= current ? 'is-done' : ''}" ${i === current ? 'aria-current="step"' : ''}>${step}</li>`).join('')}
                 </ol>`}
+            ${way?.days && current >= 0 && current < 2 ? `<p>Chega em ${daysText(way.days)} depois do pagamento.</p>` : ''}
             ${eta ? `<p class="order-eta">Previsão de chegada: <strong>${longDate(eta)}</strong></p>` : ''}
             <ul class="order-items">
                 ${items.map(item => `<li><span>${Number(item.quantity)}x ${escapeHTML(item.name)}, tamanho ${escapeHTML(item.size)}</span><span>${formatPrice(item.price * item.quantity)}</span></li>`).join('')}
                 ${discount ? `<li><span>Desconto dos pontos</span><span>− ${formatPrice(discount)}</span></li>` : ''}
-                <li><span>Frete</span><span>${shipping ? formatPrice(shipping) : 'Grátis'}</span></li>
+                <li><span>Frete${way ? `, ${escapeHTML(way.name)}` : ''}</span><span>${shipping ? formatPrice(shipping) : 'Grátis'}</span></li>
                 <li class="order-total"><span>Total</span><span>${formatPrice(total)}</span></li>
             </ul>
             ${points ? `<p>Este pedido rendeu ${points} pontos para quem tem conta.</p>` : ''}
@@ -1621,7 +1767,7 @@ if (productLayout) {
         });
 
         const position = PRODUCTS.indexOf(product);
-        const related = [...PRODUCTS.slice(position + 1), ...PRODUCTS.slice(0, Math.max(0, position))];
+        const related = [...PRODUCTS.slice(position + 1), ...PRODUCTS.slice(0, position)];
 
         relatedSection.hidden = false;
         $('#related-grid').innerHTML = related.map(product => productCardHTML(product)).join('');
@@ -1647,13 +1793,6 @@ window.addEventListener('scroll', () => {
 // =========================================
 applyWhatsappLinks();
 updateBadges();
-
-// Tabela de frete da página de dúvidas: sai dos mesmos valores que a sacola cobra
-const shippingList = $('#shipping-list');
-if (shippingList) {
-    shippingList.innerHTML = SHIPPING_ZONES.map(({ name, price }) =>
-        `<li><span>${name[0].toUpperCase()}${name.slice(1)}</span><span>${formatPrice(price)}</span></li>`).join('');
-}
 
 // =========================================
 // MEUS PEDIDOS (e volta do Mercado Pago)

@@ -5,6 +5,7 @@
 // A resposta nunca traz nome, telefone ou endereço.
 // =========================================
 import { TOO_MANY, canSell, clientAddress, digits, hashFor, json, openDb, overLimit, refuse, text } from '../_lib/base.js';
+import { syncShipments } from '../_lib/envio.js';
 import { CODE_PATTERN, findOrder, publicOrder, syncOpenOrders } from '../_lib/pedidos.js';
 
 const NOT_FOUND = 'Não encontramos esse pedido. Confira o código e o WhatsApp usado na compra.';
@@ -22,6 +23,6 @@ export const onRequestPost = async ({ request, env, data: { body } }) => {
     const order = await findOrder(db, code);
     const allowed = order && (byPayment ? order.mp_id === payment : order.phone_hash === await hashFor(env, 'telefone', phone));
     if (!allowed) return refuse(NOT_FOUND, 404);
-    const checked = await syncOpenOrders(env, db, [order], 1);
+    const checked = await syncOpenOrders(env, db, [order], 1) || await syncShipments(env, db, [order]);
     return json(await publicOrder(env, checked ? await findOrder(db, code) : order));
 };

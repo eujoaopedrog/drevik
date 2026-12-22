@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=23">
     <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
     <script type="speculationrules">
     { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
@@ -70,9 +70,9 @@
         <section class="help-item" id="frete" aria-labelledby="frete-title">
             <h2 class="label" id="frete-title">Frete</h2>
             <div class="help-text">
-                <p>Frete grátis acima de R$ 299. Nos outros pedidos, o valor depende da região:</p>
-                <ul class="shipping-list" id="shipping-list"></ul>
-                <p>O valor exato aparece na sacola quando você informa o CEP. Quando o pedido é enviado, o código de rastreio aparece em <a href="pedidos.html">Meus pedidos</a>.</p>
+                <p>Informe o CEP na sacola para ver as formas de entrega, com o preço e o prazo de cada uma. O prazo já inclui o preparo do pedido.</p>
+                <p>Acima de R$ 299, a entrega mais barata sai de graça. Nas mais rápidas, você paga só a diferença.</p>
+                <p>Quando o pedido é enviado, o código de rastreio aparece em <a href="pedidos.html">Meus pedidos</a>.</p>
             </div>
         </section>
 
@@ -108,7 +108,8 @@
             <h2 class="label" id="privacidade-title">Privacidade</h2>
             <div class="help-text">
                 <p>Guardamos nome, telefone, e-mail e endereço para entregar seus pedidos, manter sua conta e somar pontos. Esses dados ficam cifrados no banco e não são vendidos.</p>
-                <p>O pagamento é feito no Mercado Pago, que recebe seu nome, contato e endereço para analisar a compra. A DREVIK não recebe os dados do cartão. O login usa o Firebase, do Google, que guarda seu e-mail e sua senha protegida. Do CPF, guardamos só um código para o login e os dois últimos números.</p>
+                <p>O pagamento é feito no Mercado Pago, que recebe seu nome, contato e endereço para analisar a compra. A DREVIK não recebe os dados do cartão. O login usa o Firebase, do Google, que guarda seu e-mail e sua senha protegida. No login, do CPF guardamos só um código e os dois últimos números.</p>
+                <p>O CPF da compra também fica cifrado. Ele vai para o Mercado Pago e, junto com nome, contato e endereço, para o Melhor Envio e a transportadora, que exigem esses dados na etiqueta.</p>
                 <p>Usamos um cookie para manter você conectado, sem cookies de propaganda. Pedidos não pagos são apagados depois de 30 dias.</p>
                 <p>Para ver, corrigir ou apagar seus dados, fale com o suporte ou escreva para <a href="mailto:contato@drevik.com">contato@drevik.com</a>.</p>
             </div>
@@ -149,8 +150,8 @@
         <p class="footer-legal">&copy; 2026 DREVIK. Todos os direitos reservados.</p>
     </footer>
 
-    <script src="products.js?v=23"></script>
-    <script src="script.js?v=22"></script>
+    <script src="products.js?v=24"></script>
+    <script src="script.js?v=24"></script>
     <script type="module" src="js/scroll.js?v=21"></script>
 </body>
 </html>
