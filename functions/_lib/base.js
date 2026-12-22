@@ -5,7 +5,7 @@
 //   Bindings > D1 database:  DB                banco de dados
 //   Variables and Secrets (todos como "Secret"):
 //     MP_ACCESS_TOKEN    chave de produção do Mercado Pago
-//     PAINEL_SENHA       senha do painel, com 16 caracteres ou mais
+//     PAINEL_SENHA       senha do painel, com 14 caracteres ou mais
 //     DADOS_CHAVE        chave que cifra os dados dos clientes, com 32 caracteres ou mais.
 //                        Se ela mudar ou se perder, os dados antigos não abrem mais.
 //     FIREBASE_API_KEY   login por e-mail (sem ela, a loja vende, mas sem contas)
@@ -19,7 +19,7 @@ export const refuse = (message, status = 400) => json({ error: message }, status
 
 const long = (value, size) => typeof value === 'string' && value.length >= size;
 export const hasDatabase = (env) => Boolean(env.DB && long(env.DADOS_CHAVE, 32));
-export const canSell = (env) => Boolean(hasDatabase(env) && env.MP_ACCESS_TOKEN && long(env.PAINEL_SENHA, 16));
+export const canSell = (env) => Boolean(hasDatabase(env) && env.MP_ACCESS_TOKEN && long(env.PAINEL_SENHA, 14));
 export const hasAccounts = (env) => Boolean(hasDatabase(env) && env.FIREBASE_API_KEY);
 
 export const text = (value, max) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
