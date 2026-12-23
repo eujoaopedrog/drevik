@@ -386,14 +386,17 @@ const drawPrint = (paper, section, title, sign, hem, scale) => {
         } else write(words, 0);
         pen.restore();
     };
-    title.querySelectorAll('span').forEach(line => place(line, '#f00', 'semi-expanded'));
+    title.querySelectorAll('span').forEach(line => place(line, '#f00', title.dataset.stretch || 'semi-expanded'));
     place(sign, '#0f0', 'normal');
 };
 
-export const createCloth = async (section, { still = false, velocity = () => 0, room = () => 72 } = {}) => {
-    const title = section.querySelector('.manifesto-title');
-    const sign = section.querySelector('.manifesto-sign');
-    const text = section.querySelector('.manifesto-text');
+// last: a seção é a última da página e pode ser mais baixa que a tela
+export const createCloth = async (section, {
+    still = false, velocity = () => 0, room = () => 72, last: closing = false,
+    title = section.querySelector('.manifesto-title'),
+    sign = section.querySelector('.manifesto-sign'),
+    text = section.querySelector('.manifesto-text')
+} = {}) => {
     const canvas = document.createElement('canvas');
     canvas.className = 'cloth-canvas';
     canvas.setAttribute('aria-hidden', 'true');
@@ -551,7 +554,10 @@ export const createCloth = async (section, { still = false, velocity = () => 0, 
         last = now;
 
         const top = section.getBoundingClientRect().top;
-        const goal = Math.min(Math.max((window.innerHeight * 0.72 - top) / (window.innerHeight * 0.70), 0), 1);
+        const view = window.innerHeight;
+        const from = view * (closing ? 0.95 : 0.72);
+        const to = closing ? Math.max(view * 0.02, view - section.offsetHeight + 4) : view * 0.02;
+        const goal = Math.min(Math.max((from - top) / Math.max(from - to, 1), 0), 1);
         open += ((still ? 1 : goal) - open) * (1 - Math.exp(-delta * 3.6));
         if (!still && Math.abs(goal - open) < 0.0005) open = goal;
         lamp.force += ((lamp.on ? 1 : 0) - lamp.force) * (1 - Math.exp(-delta * 5));

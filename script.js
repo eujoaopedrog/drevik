@@ -1617,11 +1617,22 @@ if (productLayout) {
             ? `Olá, DREVIK! Estou em dúvida sobre o tamanho da ${product.name}. Pode me ajudar?`
             : `Olá, DREVIK! Quais são as medidas da ${product.name}? Quero escolher o tamanho certo.`;
 
+        // A página inteira pega a cor da parede da foto que está à mostra
+        const paintStage = (index) => {
+            const wall = gallery[index].fundo || [product.studio.floor];
+            const six = wall.length === 6 ? wall : Array(6).fill(wall[0]);
+            six.forEach((color, i) => productLayout.style.setProperty(`--wall-${i + 1}`, color));
+            const [r, g, b] = six[1].match(/\w\w/g).map(part => parseInt(part, 16));
+            document.body.dataset.stage = r * 0.3 + g * 0.59 + b * 0.11 < 110 ? 'dark' : 'light';
+            document.body.toggleAttribute('data-cropped', Boolean(gallery[index].cortada));
+        };
+        paintStage(0);
+
         productLayout.innerHTML = `
             <div class="gallery" role="group" aria-label="Fotos da ${product.name}">
                 <div class="gallery-stage" id="photo-strip" tabindex="0" aria-label="Foto da peça. Deslize ou use as setas para trocar.">
                     ${gallery.map((image, i) => `
-                        <button type="button" class="photo-open" data-photo="${i}" tabindex="-1" aria-label="Ampliar: ${image.alt}">
+                        <button type="button" class="photo-open${image.cortada ? ' is-cropped' : image.fundo?.length === 6 ? ' is-soft' : ''}" data-photo="${i}" tabindex="-1" aria-label="Ampliar: ${image.alt}">
                             <img ${i === 0 ? `style="view-transition-name: tee-${product.slug}" fetchpriority="high"` : 'loading="lazy" decoding="async"'} src="${image.src}" alt="" width="1000" height="1250" draggable="false">
                         </button>
                     `).join('')}
@@ -1831,8 +1842,13 @@ if (productLayout) {
             stage.scrollTo({ left: target * stage.clientWidth, behavior: calm ? 'auto' : 'smooth' });
         };
         thumbs.forEach((thumb, i) => thumb.addEventListener('click', () => goToPhoto(i)));
+        let shown = 0;
         stage.addEventListener('scroll', () => {
-            thumbs.forEach((thumb, i) => thumb.setAttribute('aria-current', String(i === currentPhoto())));
+            const now = currentPhoto();
+            if (now === shown || !gallery[now]) return;
+            shown = now;
+            paintStage(now);
+            thumbs.forEach((thumb, i) => thumb.setAttribute('aria-current', String(i === now)));
         }, { passive: true });
         stage.addEventListener('keydown', (event) => {
             if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -2003,4 +2019,24 @@ if (ordersPage) {
 // =========================================
 if (cadastroNote.due() && !$('#account-page')) {
     setTimeout(() => import('./js/cadastro.js?v=1').then(({ remind }) => remind()).catch(() => { /* sem o lembrete, a loja segue igual */ }), 2500);
+}
+
+// =========================================
+// DÚVIDAS: o índice acompanha a leitura
+// =========================================
+const helpIndex = $('.help-index');
+if (helpIndex) {
+    const links = [...$$('.help-index a')];
+    const topics = links.map(link => document.getElementById(link.hash.slice(1)));
+    const follow = () => {
+        const line = window.innerHeight * 0.4;
+        const atEnd = window.scrollY + window.innerHeight >= topics.at(-1).offsetTop + topics.at(-1).offsetHeight;
+        const current = atEnd ? topics.length - 1 : Math.max(0, topics.findLastIndex(topic => topic.getBoundingClientRect().top <= line));
+        links.forEach((link, i) => {
+            if (i === current) link.setAttribute('aria-current', 'true');
+            else link.removeAttribute('aria-current');
+        });
+    };
+    window.addEventListener('scroll', follow, { passive: true });
+    follow();
 }

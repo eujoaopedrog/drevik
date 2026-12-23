@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=35">
+    <link rel="stylesheet" href="style.css?v=36">
     <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
     <script type="speculationrules">
     { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
@@ -52,8 +52,20 @@
     <main id="main" class="help-page">
         <h1 class="display help-title">Dúvidas</h1>
 
+        <div class="help-layout">
+        <nav class="help-index" aria-label="Assuntos">
+            <a href="#comprar">Como comprar</a>
+            <a href="#pagamento">Pagamento</a>
+            <a href="#frete">Frete</a>
+            <a href="#pontos">Pontos</a>
+            <a href="#medidas">Medidas</a>
+            <a href="#trocas">Trocas e devoluções</a>
+            <a href="#privacidade">Privacidade</a>
+        </nav>
+        <div class="help-list">
+
         <section class="help-item" id="comprar" aria-labelledby="comprar-title">
-            <h2 class="label" id="comprar-title">Como comprar</h2>
+            <h2 class="display help-topic" id="comprar-title">Como comprar</h2>
             <div class="help-text">
                 <p>Escolha a peça e o tamanho, coloque na sacola, informe o endereço de entrega e pague com Pix, cartão ou boleto. Não precisa criar conta na loja.</p>
                 <p>Depois da compra, acompanhe tudo em <a href="pedidos.html">Meus pedidos</a> com o código do pedido e o WhatsApp que você informou.</p>
@@ -61,14 +73,14 @@
         </section>
 
         <section class="help-item" id="pagamento" aria-labelledby="pagamento-title">
-            <h2 class="label" id="pagamento-title">Pagamento</h2>
+            <h2 class="display help-topic" id="pagamento-title">Pagamento</h2>
             <div class="help-text">
                 <p>Pix, Visa, Master, Elo e boleto. Parcelamento em até 3x sem juros. O pagamento é feito em uma página segura, e a DREVIK não vê os dados do seu cartão.</p>
             </div>
         </section>
 
         <section class="help-item" id="frete" aria-labelledby="frete-title">
-            <h2 class="label" id="frete-title">Frete</h2>
+            <h2 class="display help-topic" id="frete-title">Frete</h2>
             <div class="help-text">
                 <p>Informe o CEP na sacola para ver as formas de entrega, com o preço e o prazo de cada uma. O prazo já inclui o preparo do pedido.</p>
                 <p>Acima de R$ 299, a entrega mais barata sai de graça. Nas mais rápidas, você paga só a diferença.</p>
@@ -77,7 +89,7 @@
         </section>
 
         <section class="help-item" id="pontos" aria-labelledby="pontos-title">
-            <h2 class="label" id="pontos-title">Pontos</h2>
+            <h2 class="display help-topic" id="pontos-title">Pontos</h2>
             <div class="help-text">
                 <p>Com uma <a href="conta.html">conta na DREVIK</a>, cada R$ 1 em peças vale 1 ponto. A cada 100 pontos, você ganha R$ 5 de desconto, até metade do valor das peças.</p>
                 <p>Os pontos entram quando o pagamento é aprovado e saem se a compra for devolvida. Em um pedido que não foi pago, os pontos usados voltam depois de um dia. O frete não soma pontos.</p>
@@ -85,7 +97,7 @@
         </section>
 
         <section class="help-item" id="medidas" aria-labelledby="medidas-title">
-            <h2 class="label" id="medidas-title">Medidas</h2>
+            <h2 class="display help-topic" id="medidas-title">Medidas</h2>
             <div class="help-text">
                 <p>Cada peça tem um guia com largura, altura e manga por tamanho. Ele fica em "Ver medidas", na página da peça e na compra rápida. As modelagens oversized e regular têm tabelas diferentes.</p>
                 <p><a href="shop.html">Ver a coleção</a></p>
@@ -93,7 +105,7 @@
         </section>
 
         <section class="help-item" id="trocas" aria-labelledby="trocas-title">
-            <h2 class="label" id="trocas-title">Trocas e devoluções</h2>
+            <h2 class="display help-topic" id="trocas-title">Trocas e devoluções</h2>
             <div class="help-text">
                 <h3>Desistiu da compra</h3>
                 <p>Pelo Código de Defesa do Consumidor, você pode desistir em até 7 dias depois de receber a peça e tem direito à devolução do valor pago.</p>
@@ -105,7 +117,7 @@
         </section>
 
         <section class="help-item" id="privacidade" aria-labelledby="privacidade-title">
-            <h2 class="label" id="privacidade-title">Privacidade</h2>
+            <h2 class="display help-topic" id="privacidade-title">Privacidade</h2>
             <div class="help-text">
                 <p>Usamos seu nome, contato, CPF e endereço para entregar seus pedidos, manter sua conta e somar pontos. Seus dados ficam protegidos e nunca são vendidos.</p>
                 <p>Compartilhamos só o necessário com as empresas que cuidam do pagamento, da entrega, do login e dos e-mails da loja. A DREVIK não recebe os dados do seu cartão. Se você entra com o Google, recebemos apenas seu nome e e-mail.</p>
@@ -118,9 +130,12 @@
             <p class="help-cta-title">Não encontrou o que procurava?</p>
             <a class="btn" href="https://wa.me/554199463742" data-wa="Olá, DREVIK! Tenho uma dúvida." target="_blank" rel="noopener">Falar no WhatsApp</a>
         </div>
+        </div>
+        </div>
     </main>
 
     <footer class="site-footer" id="contact">
+        <p class="script footer-sign" lang="en">We Don’t Fold</p>
         <div class="footer-columns">
             <nav aria-label="Loja">
                 <h2 class="label">Loja</h2>
@@ -145,12 +160,12 @@
                 <p>Frete grátis acima de R$ 299</p>
             </div>
         </div>
-        <p class="footer-wordmark" aria-hidden="true">DREVIK</p>
+        <p class="footer-wordmark" data-stretch="expanded" aria-hidden="true"><span>DREVIK</span></p>
         <p class="footer-legal">&copy; 2026 DREVIK. Todos os direitos reservados.</p>
     </footer>
 
-    <script src="products.js?v=24"></script>
-    <script src="script.js?v=29"></script>
-    <script type="module" src="js/scroll.js?v=24"></script>
+    <script src="products.js?v=25"></script>
+    <script src="script.js?v=30"></script>
+    <script type="module" src="js/scroll.js?v=25"></script>
 </body>
 </html>

@@ -629,6 +629,10 @@ main,
     opacity: 1;
 }
 
+.journey-nav.is-leaving a[aria-current="step"]:not(:hover, :focus-visible) .journey-name {
+    opacity: 0;
+}
+
 /* =========================================
    MANIFESTO
    ========================================= */
@@ -768,7 +772,7 @@ main,
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
     gap: clamp(2rem, 6vw, 7rem);
     align-items: center;
-    margin: clamp(3rem, 6vw, 6rem) calc(var(--gutter) * -1) 0;
+    margin: 0 calc(var(--gutter) * -1);
     padding: clamp(3rem, 6vw, 7rem) var(--gutter);
 }
 
@@ -836,15 +840,33 @@ main,
     overflow: hidden;
 }
 
+/* O tecido (js/cloth.js) é o fundo; sem ele, fica o preto */
+.site-footer.has-cloth {
+    isolation: isolate;
+    background: none;
+    overflow: visible;
+}
+
+.footer-sign {
+    width: max-content;
+    margin-bottom: clamp(2.5rem, 5vw, 4.5rem);
+    color: var(--luz);
+    font-size: clamp(3.2rem, 7vw, 7.5rem);
+    line-height: 1.1;
+    -webkit-text-stroke: 0.014em currentColor;
+}
+
 .footer-columns {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 300px));
-    gap: 2rem clamp(2rem, 6vw, 6rem);
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: 2.25rem clamp(2rem, 6vw, 6rem);
+    font-size: clamp(1.05rem, 1.25vw, 1.3rem);
 }
 
 .footer-columns .label {
     margin-bottom: 0.75rem;
-    opacity: 0.6;
+    opacity: 0.7;
 }
 
 .footer-columns a {
@@ -862,15 +884,21 @@ main,
     padding: 0.2rem 0;
 }
 
-/* Mesmo espaçamento aberto do DREVIK impresso nas camisetas */
+/* Mesmo espaçamento aberto do DREVIK impresso nas camisetas, de uma ponta à outra */
 .footer-wordmark {
-    margin-top: clamp(3rem, 7vw, 6rem);
-    font-size: 17.3vw;
-    font-weight: 200;
+    margin: clamp(2.5rem, 6vw, 5rem) 0 0 -0.055em;
+    font-size: 19.2vw;
+    font-weight: 300;
     font-stretch: 125%;
     line-height: 0.95;
     letter-spacing: 0.07em;
     white-space: nowrap;
+}
+
+.has-cloth .footer-wordmark,
+.has-cloth .footer-sign {
+    color: transparent;
+    -webkit-text-stroke-color: transparent;
 }
 
 .footer-legal {
@@ -1193,40 +1221,93 @@ main,
    PRODUTO
    ========================================= */
 .product-page {
-    padding: calc(var(--header-height) + 0.5rem) var(--gutter) clamp(3rem, 6vw, 5rem);
+    padding: 0 var(--gutter) clamp(3rem, 6vw, 5rem);
 }
 
+/* Fica sobre a parede da foto, no alto da coluna da compra */
 .breadcrumbs {
+    position: absolute;
+    top: calc(var(--header-height) + 1.25rem);
+    /* Onde começa a coluna da compra */
+    left: calc((100% - var(--gutter)) * 0.5455);
+    z-index: 1;
     display: flex;
     gap: 0.5rem;
-    margin-bottom: 0.75rem;
+    color: var(--preto);
+}
+
+body[data-stage="dark"] .breadcrumbs {
+    color: var(--osso);
 }
 
 .breadcrumbs a {
     text-underline-offset: 3px;
 }
 
-/* Foto inteira à esquerda, compra à direita: tudo cabe na primeira tela */
+/* A página continua a parede da foto: sem caixa, a pessoa está dentro do site.
+   As seis cores vêm de "fundo" em products.js e passam de uma foto para a outra. */
+@property --wall-1 { syntax: "<color>"; inherits: true; initial-value: #f3f2f0; }
+@property --wall-2 { syntax: "<color>"; inherits: true; initial-value: #f3f2f0; }
+@property --wall-3 { syntax: "<color>"; inherits: true; initial-value: #f3f2f0; }
+@property --wall-4 { syntax: "<color>"; inherits: true; initial-value: #f3f2f0; }
+@property --wall-5 { syntax: "<color>"; inherits: true; initial-value: #f3f2f0; }
+@property --wall-6 { syntax: "<color>"; inherits: true; initial-value: #f3f2f0; }
+
 .product-layout {
+    --fg: var(--preto);
+    --bg: var(--osso);
+    /* A altura manda na foto; a largura sai da proporção 4:5 */
+    --photo-h: min(100svh, 62vw + var(--header-height));
+    --photo-w: calc(var(--photo-h) * 0.8);
+    position: relative;
+    isolation: isolate;
     display: grid;
-    grid-template-columns: auto minmax(0, 44rem);
-    justify-content: space-between;
-    gap: clamp(1.5rem, 4vw, 5rem);
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     align-items: start;
+    margin-inline: calc(var(--gutter) * -1);
+    padding-right: var(--gutter);
+    background: linear-gradient(var(--wall-4), var(--wall-5) 48%, var(--wall-6));
+    color: var(--fg);
+    transition: --wall-1 0.45s ease, --wall-2 0.45s ease, --wall-3 0.45s ease, --wall-4 0.45s ease, --wall-5 0.45s ease, --wall-6 0.45s ease, color 0.3s ease;
+}
+
+/* A luz do estúdio muda de um lado para o outro da foto */
+.product-layout::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(var(--wall-1), var(--wall-2) 48%, var(--wall-3));
+    -webkit-mask-image: linear-gradient(90deg, #000 12%, transparent 46%);
+    mask-image: linear-gradient(90deg, #000 12%, transparent 46%);
+}
+
+body[data-stage="dark"] .product-layout {
+    --fg: var(--osso);
+    --bg: var(--preto);
+}
+
+body[data-stage="light"] .site-header:not(.is-solid) {
+    color: var(--preto);
+}
+
+body[data-stage="dark"] .site-header:not(.is-solid) {
+    color: var(--osso);
 }
 
 .gallery {
-    /* A altura manda no quadro; a largura sai da proporção 4:5 das fotos */
-    --photo-h: min(100svh - var(--header-height) - 4rem, 62vw);
-    display: flex;
-    gap: 0.5rem;
+    position: sticky;
+    top: 0;
     height: var(--photo-h);
 }
 
 .gallery-stage {
-    order: 1;
     display: flex;
-    width: calc(var(--photo-h) * 0.8);
+    width: var(--photo-w);
+    max-width: 100%;
+    height: 100%;
+    /* Um pouco à esquerda do centro, longe do menu e da coluna da compra */
+    margin-left: max(0px, (100% - var(--photo-w)) / 2 - 2vw);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
@@ -1238,6 +1319,9 @@ main,
 }
 
 .photo-open {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
     flex: 0 0 100%;
     height: 100%;
     scroll-snap-align: start;
@@ -1245,7 +1329,34 @@ main,
     cursor: zoom-in;
 }
 
-.photo-open img,
+/* As bordas somem na parede */
+.photo-open img {
+    --side: 6%;
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: calc(100% - var(--header-height));
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent);
+}
+
+/* Parede com luz desigual: some também no alto */
+.photo-open.is-soft img {
+    --side: 11%;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 4%);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 4%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+}
+
+.photo-open.is-cropped img {
+    --side: 1%;
+    height: 100%;
+    translate: -2%;
+}
+
 .gallery-thumbs img {
     display: block;
     width: 100%;
@@ -1253,27 +1364,42 @@ main,
     object-fit: cover;
 }
 
+/* Tela mais alta que a foto: o pé se dissolve na parede em vez de acabar numa linha */
+@media (max-aspect-ratio: 7/5) {
+    .gallery-stage {
+        -webkit-mask-image: linear-gradient(#000 84%, transparent);
+        mask-image: linear-gradient(#000 84%, transparent);
+    }
+}
+
 .gallery-thumbs {
+    position: absolute;
+    /* No alto, ao lado da cabeça: ali nenhuma manga chega */
+    top: calc(var(--header-height) + 1.25rem);
+    left: var(--gutter);
     display: grid;
-    grid-template-rows: repeat(4, minmax(0, 6.25rem));
+    grid-template-rows: repeat(4, clamp(2.75rem, 8svh, 5.5rem));
     gap: 0.5rem;
 }
 
 .gallery-thumbs button {
     aspect-ratio: 4 / 5;
     height: 100%;
+    background: var(--bg);
+}
+
+.gallery-thumbs button:not([aria-current="true"]) img {
     opacity: 0.7;
     transition: opacity 0.2s ease;
 }
 
 .gallery-thumbs button[aria-current="true"] {
-    opacity: 1;
     outline: 2px solid var(--fg);
     outline-offset: -2px;
 }
 
 @media (hover: hover) {
-    .gallery-thumbs button:hover {
+    .gallery-thumbs button:not([aria-current="true"]):hover img {
         opacity: 1;
     }
 }
@@ -1286,16 +1412,34 @@ main,
 }
 
 .product-details {
-    position: sticky;
-    top: calc(var(--header-height) + 0.5rem);
+    align-self: center;
     display: flex;
     flex-direction: column;
     gap: 1.1rem;
-    padding-bottom: 2rem;
+    max-width: 40rem;
+    padding-block: calc(var(--header-height) + 4rem) 2.5rem;
+}
+
+/* Sobre a parede os tamanhos são só contorno */
+.product-layout .size-options {
+    gap: 0;
+    background: none;
+}
+
+.product-layout .size-btn:not(.active, :hover) {
+    background: transparent;
+}
+
+.product-layout .size-btn + .size-btn {
+    border-left: 1px solid var(--fg);
+}
+
+.product-layout .size-btn:disabled {
+    color: color-mix(in srgb, var(--fg) 45%, transparent);
 }
 
 .product-name {
-    font-size: clamp(2.6rem, 4.6vw, 5.5rem);
+    font-size: clamp(2.8rem, 5.6vw, 7rem);
     font-weight: 600;
     font-stretch: 100%;
     letter-spacing: -0.05em;
@@ -1374,17 +1518,54 @@ main,
     font-size: clamp(3.5rem, 11vw, 12rem);
 }
 
-.help-item {
+.help-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: 1rem clamp(1.5rem, 3vw, 3rem);
-    padding: clamp(1.5rem, 3vw, 3rem) 0;
-    border-top: 1px solid var(--fg);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+    gap: clamp(2rem, 5vw, 6rem);
+    align-items: start;
+}
+
+/* O assunto que está sendo lido ganha a costura */
+.help-index {
+    position: sticky;
+    top: calc(var(--header-height) + 2rem);
+    display: grid;
+    justify-items: start;
+    gap: 0.25rem;
+}
+
+.help-index a {
+    padding: 0.45rem 0;
+    border-bottom: 2px dashed transparent;
+    font-size: 1.15rem;
+    font-weight: 500;
+    text-decoration: none;
+    opacity: 0.6;
+    transition: opacity 0.2s ease, border-color 0.2s ease;
+}
+
+.help-index a:hover,
+.help-index a[aria-current] {
+    opacity: 1;
+}
+
+.help-index a[aria-current] {
+    border-color: var(--luz);
+}
+
+.help-item {
+    padding-bottom: clamp(3rem, 7vw, 7rem);
+    scroll-margin-top: calc(var(--header-height) + 2rem);
+}
+
+.help-topic {
+    margin-bottom: clamp(1rem, 1.8vw, 1.75rem);
+    font-size: clamp(2.1rem, 4.6vw, 5.5rem);
 }
 
 .help-text {
-    max-width: 42rem;
-    font-size: 1.05rem;
+    max-width: 40rem;
+    font-size: clamp(1.05rem, 1.25vw, 1.25rem);
 }
 
 .help-text p + p,
@@ -1419,8 +1600,49 @@ main,
 }
 
 @media (max-width: 768px) {
-    .help-item {
+    .help-layout {
         grid-template-columns: minmax(0, 1fr);
+        gap: 3rem;
+    }
+
+    .help-index {
+        position: static;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+    }
+
+    .help-index a {
+        padding: 0.6rem 0;
+        opacity: 1;
+        border-color: rgba(232, 177, 74, 0.55);
+    }
+
+    .footer-columns {
+        grid-template-columns: repeat(2, auto);
+        column-gap: 0.75rem;
+    }
+
+    .footer-columns > :last-child {
+        grid-column: 1 / -1;
+    }
+
+    .footer-wordmark {
+        font-size: 18.1vw;
+        font-weight: 400;
+    }
+
+    /* Cinco tamanhos em duas linhas cheias, sem buraco no fim */
+    #shop-grid .size-pick > div:has(> :nth-child(5):last-child) {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    #shop-grid .size-pick > div:has(> :nth-child(5):last-child) > * {
+        grid-column: span 2;
+    }
+
+    #shop-grid .size-pick > div:has(> :nth-child(5):last-child) > :nth-child(n + 4) {
+        grid-column: span 3;
     }
 }
 
@@ -4648,29 +4870,50 @@ a.cart-help {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    /* Em pé: foto na largura da tela, passa com o dedo; miniaturas embaixo */
+    /* Em pé: a foto toma a largura, passa com o dedo e se dissolve na parede embaixo */
+    .product-layout {
+        --photo-h: min(125vw, 66svh);
+        padding: var(--header-height) 0 0;
+    }
+
+    .photo-open img,
+    .photo-open.is-cropped img {
+        height: 100%;
+        translate: none;
+    }
+
+    /* Aqui a foto não cabe sob o menu: a linha mostra que o corte é o da foto */
+    body[data-cropped] .site-header:not(.is-solid) {
+        box-shadow: 0 1px 0 rgba(11, 11, 9, 0.22);
+    }
+
     .gallery {
-        --photo-h: min(125vw, 68svh);
-        flex-direction: column;
+        position: relative;
+        top: 0;
         height: auto;
-        margin-inline: calc(var(--gutter) * -1);
     }
 
     .gallery-stage {
-        order: 0;
-        width: min(100%, calc(var(--photo-h) * 0.8));
-        height: auto;
-        aspect-ratio: 4 / 5;
+        height: var(--photo-h);
         margin-inline: auto;
+        -webkit-mask-image: linear-gradient(#000 84%, transparent);
+        mask-image: linear-gradient(#000 84%, transparent);
     }
 
     .gallery-thumbs {
-        grid-template: none / repeat(4, 3.5rem);
+        position: static;
+        grid-template: 4.375rem / repeat(4, 3.5rem);
         justify-content: center;
+        margin-top: 0.5rem;
     }
 
     .product-details {
-        position: static;
+        max-width: none;
+        padding: 1.75rem var(--gutter) 2.5rem;
+    }
+
+    .breadcrumbs {
+        display: none;
     }
 
     .manifesto-title {
@@ -4766,18 +5009,6 @@ a.cart-help {
     .scene-product s {
         margin-right: 0.1rem;
         font-size: 0.85rem;
-    }
-}
-
-/* Tela baixa: a compra é mais alta que a tela, então quem fica parada é a foto */
-@media (min-aspect-ratio: 1/1) and (max-height: 720px) {
-    .product-details {
-        position: static;
-    }
-
-    .gallery {
-        position: sticky;
-        top: calc(var(--header-height) + 0.5rem);
     }
 }
 

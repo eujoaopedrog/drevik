@@ -28,7 +28,7 @@ if (!reducedMotion && hasMouse) {
 
 if (lenis) {
     // Títulos gigantes inclinam na velocidade da rolagem e voltam devagar
-    const titles = document.querySelectorAll('.manifesto-title, .footer-wordmark, .shop-title, .help-title');
+    const titles = document.querySelectorAll('.manifesto-title, .shop-title, .help-title');
     titles.forEach(title => { title.style.transformOrigin = 'left center'; });
     let skew = 0;
     let last = 0;
@@ -83,4 +83,26 @@ if (grid && !reducedMotion) {
             );
         });
     }).observe(grid, { childList: true });
+}
+
+// =========================================
+// RODAPÉ: o nome da marca bordado no tecido
+// =========================================
+const footer = document.querySelector('.site-footer');
+if (footer && !window.matchMedia('(forced-colors: active)').matches) {
+    // Só baixa e prepara quando a pessoa está chegando perto do fim
+    const near = new IntersectionObserver(async ([entry]) => {
+        if (!entry.isIntersecting) return;
+        near.disconnect();
+        try {
+            const { createCloth } = await import('./cloth.js?v=6');
+            await createCloth(footer, {
+                still: reducedMotion, last: true, velocity: () => lenis?.velocity || 0, room: () => 34,
+                title: footer.querySelector('.footer-wordmark'), sign: footer.querySelector('.footer-sign'), text: footer.querySelector('.footer-columns')
+            });
+        } catch {
+            // Sem WebGL 2 o rodapé continua em texto, sobre preto
+        }
+    }, { rootMargin: '80% 0px' });
+    near.observe(footer);
 }

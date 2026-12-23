@@ -71,6 +71,9 @@ const SIZE_GUIDE = {
 };
 
 // A ordem do array é a ordem do percurso da coleção (etapa 1 a 4).
+// fundo: cor do estúdio na foto, para a página da peça continuar a mesma parede. Uma cor só,
+// ou seis: topo, meio e pé da borda esquerda, depois os mesmos da direita. Sem ele, vale studio.floor.
+// cortada: a cabeça passa do alto da foto e as mangas chegam às bordas; a foto sobe até o topo da tela.
 // printSide indica o lado da camiseta onde está a estampa principal.
 const PRODUCTS = [
     {
@@ -93,7 +96,7 @@ const PRODUCTS = [
         sizes: ['P', 'M', 'G', 'GG', 'XG'],
         sizesOutOfStock: [],
         images: {
-            frente: { src: 'img/colecao/phase-one-frente-modelo.webp', alt: 'Phase One Tee - frente no modelo' },
+            frente: { src: 'img/colecao/phase-one-frente-modelo.webp', alt: 'Phase One Tee - frente no modelo', fundo: ['#e9e8eb'] },
             costas: { src: 'img/colecao/phase-one-costas-modelo.webp', alt: 'Phase One Tee - costas no modelo, com a estampa da porta iluminada' },
             frenteFlat: { src: 'img/colecao/phase-one-frente.webp', alt: 'Phase One Tee - frente da peça' },
             costasFlat: { src: 'img/colecao/phase-one-costas.webp', alt: 'Phase One Tee - costas da peça' }
@@ -127,10 +130,10 @@ const PRODUCTS = [
         sizes: ['P', 'M', 'G', 'GG', 'XG'],
         sizesOutOfStock: [],
         images: {
-            frente: { src: 'img/colecao/the-process-frente-modelo.webp', alt: 'The Process Tee - frente no modelo' },
-            costas: { src: 'img/colecao/the-process-costas-modelo.webp', alt: 'The Process Tee - costas no modelo, com a estampa da montanha sinuosa' },
-            frenteFlat: { src: 'img/colecao/the-process-frente.webp', alt: 'The Process Tee - frente da peça' },
-            costasFlat: { src: 'img/colecao/the-process-costas.webp', alt: 'The Process Tee - costas da peça' }
+            frente: { src: 'img/colecao/the-process-frente-modelo.webp', alt: 'The Process Tee - frente no modelo', fundo: ['#bcbcbc', '#b2b1ac', '#9a9994', '#c4c1bd', '#cccac6', '#c2bcba'] },
+            costas: { src: 'img/colecao/the-process-costas-modelo.webp', alt: 'The Process Tee - costas no modelo, com a estampa da montanha sinuosa', fundo: ['#f5f6ef', '#fdfdf7', '#f8f9f2', '#f6f7f0', '#fcfdf7', '#f9faf3'] },
+            frenteFlat: { src: 'img/colecao/the-process-frente.webp', alt: 'The Process Tee - frente da peça', fundo: ['#000000'] },
+            costasFlat: { src: 'img/colecao/the-process-costas.webp', alt: 'The Process Tee - costas da peça', fundo: ['#000000'] }
         },
         description: [
             'A evolução não acontece de uma vez. Ela é construída em cada escolha, em cada tentativa e em cada etapa do caminho.',
@@ -159,10 +162,10 @@ const PRODUCTS = [
         sizes: ['P', 'M', 'G', 'GG', 'XG'],
         sizesOutOfStock: ['P'],
         images: {
-            frente: { src: 'img/colecao/every-scar-frente-modelo.webp', alt: 'Every Scar Tee - frente no modelo' },
-            costas: { src: 'img/colecao/every-scar-costas-modelo.webp', alt: 'Every Scar Tee - costas no modelo, com a estampa da figura diante do espelho' },
-            frenteFlat: { src: 'img/colecao/every-scar-frente.webp', alt: 'Every Scar Tee - frente da peça' },
-            costasFlat: { src: 'img/colecao/every-scar-costas.webp', alt: 'Every Scar Tee - costas da peça' }
+            frente: { src: 'img/colecao/every-scar-frente-modelo.webp', alt: 'Every Scar Tee - frente no modelo', fundo: ['#dbdbdb', '#d7d7d7', '#d2d2d2', '#dbdbdb', '#d5d5d5', '#d1d1d1'] },
+            costas: { src: 'img/colecao/every-scar-costas-modelo.webp', alt: 'Every Scar Tee - costas no modelo, com a estampa da figura diante do espelho', fundo: ['#e4e5e2', '#e7e5e5', '#e7e5e5', '#e7e5e5', '#e7e6e6', '#e6e5e5'], cortada: true },
+            frenteFlat: { src: 'img/colecao/every-scar-frente.webp', alt: 'Every Scar Tee - frente da peça', fundo: ['#ffffff'] },
+            costasFlat: { src: 'img/colecao/every-scar-costas.webp', alt: 'Every Scar Tee - costas da peça', fundo: ['#ffffff'] }
         },
         description: [
             'A evolução transforma não apenas aquilo que fazemos, mas também quem nos tornamos ao longo do caminho.',
@@ -192,10 +195,10 @@ const PRODUCTS = [
         sizes: ['P', 'M', 'G', 'GG', 'XG'],
         sizesOutOfStock: [],
         images: {
-            frente: { src: 'img/colecao/stay-hard-frente-modelo.webp', alt: 'Stay Hard Tee - frente no modelo, com a estampa da figura sobre as ruínas' },
-            costas: { src: 'img/colecao/stay-hard-costas-modelo.webp', alt: 'Stay Hard Tee - costas no modelo' },
-            frenteFlat: { src: 'img/colecao/stay-hard-frente.webp', alt: 'Stay Hard Tee - frente da peça' },
-            costasFlat: { src: 'img/colecao/stay-hard-costas.webp', alt: 'Stay Hard Tee - costas da peça' }
+            frente: { src: 'img/colecao/stay-hard-frente-modelo.webp', alt: 'Stay Hard Tee - frente no modelo, com a estampa da figura sobre as ruínas', fundo: ['#c5bdc6', '#e0dadf', '#dbd5dc', '#c1bdc7', '#d5d1d8', '#c3c2ca'] },
+            costas: { src: 'img/colecao/stay-hard-costas-modelo.webp', alt: 'Stay Hard Tee - costas no modelo', fundo: ['#efefef', '#e9e9e7', '#d4d5d2', '#ebebeb', '#e0e0de', '#c5cac6'] },
+            frenteFlat: { src: 'img/colecao/stay-hard-frente.webp', alt: 'Stay Hard Tee - frente da peça', fundo: ['#000000'] },
+            costasFlat: { src: 'img/colecao/stay-hard-costas.webp', alt: 'Stay Hard Tee - costas da peça', fundo: ['#000000'] }
         },
         description: [
             'Evoluir exige mais do que vontade. Exige disciplina para continuar quando a motivação desaparece e força para permanecer firme diante das dificuldades.',

@@ -3,7 +3,7 @@
 // script.js cuida da loja e funciona sozinho. Este módulo só acrescenta
 // movimento: se uma biblioteca não carregar, a compra continua intacta.
 // =========================================
-import { lenis, reducedMotion } from './scroll.js?v=24';
+import { lenis, reducedMotion } from './scroll.js?v=25';
 
 const { gsap, ScrollTrigger } = window;
 const root = document.documentElement;
@@ -278,7 +278,7 @@ const startCloth = () => {
         if (!entry.isIntersecting) return;
         near.disconnect();
         try {
-            const { createCloth } = await import('./cloth.js?v=5');
+            const { createCloth } = await import('./cloth.js?v=6');
             await createCloth(section, { still: reducedMotion, velocity: () => lenis?.velocity || 0, room: freeSpace });
         } catch {
             // Sem WebGL 2 a frase continua em texto, sobre a poeira
@@ -310,6 +310,8 @@ const startJourneyNav = () => {
             end: 'bottom 50%',
             onUpdate: (self) => {
                 links[index].querySelector('.journey-bar span').style.transform = `scaleX(${self.progress})`;
+                // A cena está saindo por cima: o nome da fase bateria no título dela
+                nav.classList.toggle('is-leaving', self.scroll() > self.end - window.innerHeight * 0.5);
             },
             onToggle: (self) => {
                 if (!self.isActive) return;
