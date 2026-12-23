@@ -355,13 +355,28 @@ document.addEventListener('pointerout', (e) => {
 // =========================================
 // TAMANHO DIRETO: um toque no tamanho coloca a peça na sacola
 // =========================================
+// Tamanho de sempre, escolhido em Minha conta. Só marca a opção: quem escolhe é a pessoa.
+const SIZES_STORAGE_KEY = 'drevik_sizes';
+const usualSize = (product) => {
+    try {
+        const size = JSON.parse(localStorage.getItem(SIZES_STORAGE_KEY))?.[product.category];
+        return product.sizes.includes(size) && !product.sizesOutOfStock.includes(size) ? size : null;
+    } catch { return null; }
+};
+const saveUsualSizes = (sizes) => {
+    try {
+        if (Object.values(sizes || {}).some(Boolean)) localStorage.setItem(SIZES_STORAGE_KEY, JSON.stringify(sizes));
+        else localStorage.removeItem(SIZES_STORAGE_KEY);
+    } catch { /* sem storage, nada fica marcado */ }
+};
+
 const sizePickHTML = (product) => product.isSoldOut ? '' : `
     <div class="size-pick" role="group" aria-label="Tamanhos da ${product.name}">
         <p>Toque no seu tamanho para pôr na sacola</p>
         <div>
             ${product.sizes.map(size => {
                 const out = product.sizesOutOfStock.includes(size);
-                return `<button type="button" data-pick="${product.id}" data-pick-size="${size}" ${out ? 'disabled' : ''}
+                return `<button type="button" data-pick="${product.id}" data-pick-size="${size}" ${size === usualSize(product) ? 'class="is-usual"' : ''} ${out ? 'disabled' : ''}
                     aria-label="${out ? `${size}, esgotado` : `Pôr ${product.name} tamanho ${size} na sacola`}">${size}</button>`;
             }).join('')}
         </div>
@@ -1308,7 +1323,7 @@ const openQuickBuy = (productId) => {
             <div class="size-options">
                 ${product.sizes.map(size => {
                     const out = product.sizesOutOfStock.includes(size);
-                    return `<button type="button" class="size-btn" data-quick-size="${size}" aria-pressed="false" ${out ? `disabled aria-label="${size}, esgotado"` : ''}>${size}</button>`;
+                    return `<button type="button" class="size-btn${size === usualSize(product) ? ' is-usual' : ''}" data-quick-size="${size}" aria-pressed="false" ${out ? `disabled aria-label="${size}, esgotado"` : ''}>${size}</button>`;
                 }).join('')}
             </div>
         </fieldset>
@@ -1646,7 +1661,7 @@ if (productLayout) {
                     <div class="size-options" id="size-options">
                         ${product.sizes.map(size => {
                             const outOfStock = product.sizesOutOfStock.includes(size);
-                            return `<button type="button" class="size-btn" data-size="${size}" aria-pressed="false" ${outOfStock ? `disabled aria-label="${size}, esgotado"` : ''}>${size}</button>`;
+                            return `<button type="button" class="size-btn${size === usualSize(product) ? ' is-usual' : ''}" data-size="${size}" aria-pressed="false" ${outOfStock ? `disabled aria-label="${size}, esgotado"` : ''}>${size}</button>`;
                         }).join('')}
                     </div>
                     <p class="size-fit" id="size-fit" aria-live="polite"></p>
@@ -1751,6 +1766,8 @@ if (productLayout) {
                 }
             });
         });
+
+        if (usualSize(product)) $('#size-fit').textContent = `Seu tamanho de sempre é ${usualSize(product)}.`;
 
         // Tamanho nunca vem pré-selecionado: evita pedido no tamanho errado
         const requireSize = () => {

@@ -1,7 +1,7 @@
 // =========================================
 // DREVIK — CONTA DO CLIENTE (Cloudflare Pages Function)
 // GET  /api/conta             dados, pontos e pedidos de quem está conectado
-// POST /api/conta { action }  entrar, google, cadastrar, confirmar, senha, codigo, novaSenha, perfil, pedido, sair
+// POST /api/conta { action }  entrar, google, cadastrar, confirmar, senha, codigo, novaSenha, perfil, endereco, tamanhos, pedido, sair
 // =========================================
 import { DAY, EMAIL, TOO_MANY, clientAddress, digits, hasAccounts, hashFor, isPhone, json, openDb, overLimit, phoneOf, randomToken, refuse, seal, text, unseal } from '../_lib/base.js';
 import { currentCustomer, emailFor, endCookie, endSession, firebase, isCpf, saveCustomerData, saveIdentity, startSession } from '../_lib/contas.js';
@@ -9,6 +9,11 @@ import { confirmEmail, hasEmail, passwordEmail, sendEmail } from '../_lib/email.
 import { hasServiceAccount, passwordCode } from '../_lib/google.js';
 import { syncShipments } from '../_lib/envio.js';
 import { CODE_PATTERN, pointsOf, publicOrder, syncOpenOrders } from '../_lib/pedidos.js';
+import '../_lib/sacola.js';
+
+const { products, findShipping } = globalThis.DREVIK_CATALOG;
+// Tamanhos que a loja vende em cada modelagem
+const SIZES = products.reduce((all, { category, sizes }) => ({ ...all, [category]: [...new Set([...(all[category] || []), ...sizes])] }), {});
 
 const WRONG_LOGIN = 'Não encontramos uma conta com esses dados. Confira e tente de novo.';
 
@@ -24,11 +29,15 @@ export const onRequestGet = async ({ request, env }) => {
     if (await syncOpenOrders(env, db, results, 4)) ({ results } = await list());
     if (await syncShipments(env, db, results)) ({ results } = await list());
     const points = await pointsOf(db, customer.id);
-    const { name, email, phone, cpfEnd, cep, address, place } = customer;
+    const { created_at: since } = await db.prepare('SELECT created_at FROM customers WHERE id = ?').bind(customer.id).first();
+    const { name, email, phone, cpfEnd, cep, address, place, sizes } = customer;
     return json({
         active: true,
         google,
-        user: { name, email, phone, cpfEnd, cep, address, place, points, orders: await Promise.all(results.map(row => publicOrder(env, row))) }
+        user: {
+            name, email, phone, cpfEnd, cep, address, place, sizes: sizes || {}, since, points,
+            orders: await Promise.all(results.map(async row => ({ ...await publicOrder(env, row), pointsUsed: row.payment === 'pago' ? row.points_used : 0 })))
+        }
     });
 };
 
@@ -236,6 +245,36 @@ const actions = {
         return json({ ok: true });
     },
 
+    // Endereço que já vem preenchido na próxima compra
+    async endereco({ env, db, body, customer }) {
+        const cep = digits(body.cep);
+        const place = {
+            street: text(body.street, 80),
+            number: text(body.number, 10),
+            complement: text(body.complement, 40),
+            district: text(body.district, 50),
+            city: text(body.city, 50),
+            uf: text(body.uf, 2).toUpperCase()
+        };
+        if (!findShipping(cep)) return refuse('Confira o CEP: não encontramos essa região.');
+        if (place.street.length < 3 || !place.number || place.district.length < 2 || place.city.length < 2 || !/^[A-Z]{2}$/.test(place.uf)) {
+            return refuse('Confira o endereço: rua, número, bairro, cidade e estado.');
+        }
+        const address = [place.street, place.number, place.complement].filter(Boolean).join(', ');
+        await saveCustomerData(env, db, { ...customer, cep, place, address });
+        return json({ ok: true });
+    },
+
+    // Tamanho de sempre em cada modelagem. Vazio apaga.
+    async tamanhos({ env, db, body, customer }) {
+        const sizes = {};
+        for (const [category, options] of Object.entries(SIZES)) {
+            if (options.includes(body[category])) sizes[category] = body[category];
+        }
+        await saveCustomerData(env, db, { ...customer, sizes });
+        return json({ ok: true });
+    },
+
     // Compra feita sem entrar na conta passa a valer no histórico e nos pontos
     async pedido({ env, db, body, customer }) {
         const code = text(body.code, 12).toUpperCase();
@@ -273,7 +312,7 @@ export const onRequestPost = async (context) => {
 
     const db = await openDb(env);
     const ip = clientAddress(request);
-    const needsCustomer = body.action === 'perfil' || body.action === 'pedido';
+    const needsCustomer = ['perfil', 'endereco', 'tamanhos', 'pedido'].includes(body.action);
     if (body.action !== 'sair' && await overLimit(env, db, 'conta', ip, 40, 15)) return refuse(TOO_MANY, 429);
     const customer = needsCustomer ? await currentCustomer(env, db, request) : null;
     if (needsCustomer && !customer) return refuse('Entre na sua conta de novo.', 401);

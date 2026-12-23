@@ -1,7 +1,8 @@
 // =========================================
 // DREVIK — A ETIQUETA DA CONTA
 // Quatro campos, quatro lados: o nome digitado aparece na etiqueta e cada
-// campo certo costura um lado dela no tecido. É só visual, e nada sai da página.
+// campo certo costura um lado dela no tecido. Com a conta aberta, a linha dourada
+// mostra os pontos. É só visual, e nada sai da página.
 // Usa isPhone, de script.js.
 // =========================================
 const SVG = 'http://www.w3.org/2000/svg';
@@ -44,15 +45,18 @@ const drawSide = (svg, { from, to }) => {
     const step = length / count;
     const [ux, uy] = [dx / length, dy / length];
     for (let i = 0; i < count; i++) {
+        const stitch = document.createElementNS(SVG, 'g');
+        stitch.setAttribute('class', 'stitch');
+        stitch.style.setProperty('--turn', i / count);
+        group.append(stitch);
         const start = i * step + GAP / 2;
         const end = start + step - GAP;
         const [a, b] = [wobble(i + from[0] + 1), wobble(i + from[1] + 40)];
         const at = [from[0] + ux * start - uy * a, from[1] + uy * start + ux * a, from[0] + ux * end - uy * b, from[1] + uy * end + ux * b];
-        line(group, 'hole', [at[0], at[1], at[0], at[1] + 0.1]);
-        line(group, 'hole', [at[2], at[3], at[2], at[3] + 0.1]);
+        line(stitch, 'hole', [at[0], at[1], at[0], at[1] + 0.1]);
+        line(stitch, 'hole', [at[2], at[3], at[2], at[3] + 0.1]);
         [['shade', 1.8], ['thread', 0], ['shine', -0.9]].forEach(([name, down]) => {
-            const part = line(group, name, [at[0] + down * 0.6, at[1] + down, at[2] + down * 0.6, at[3] + down]);
-            part.style.setProperty('--turn', i / count);
+            line(stitch, name, [at[0] + down * 0.6, at[1] + down, at[2] + down * 0.6, at[3] + down]);
         });
     }
     svg.append(group);
@@ -65,6 +69,7 @@ export const createTag = (stage, form) => {
     const label = stage.querySelector('.tag');
     const svg = stage.querySelector('.tag-seam');
     const sides = Object.fromEntries(Object.entries(SIDES).map(([key, side]) => [key, drawSide(svg, side)]));
+    const stitches = [...svg.querySelectorAll('.stitch')];
     let step = 'entrar';
 
     const write = (small, words, waiting = false) => {
@@ -86,10 +91,15 @@ export const createTag = (stage, form) => {
         name.style.fontSize = `${Math.min(name.children.length > 1 ? 13 : 17, 10 * 0.8 / widest).toFixed(2)}cqw`;
     };
 
+    const shortName = (value) => {
+        const words = value.trim().split(/\s+/).filter(Boolean);
+        return words.length > 2 ? [words[0], words.at(-1)] : words;
+    };
+
     const update = () => {
+        if (step === 'conta') return;
         const signing = step === 'cadastrar' || step === 'confirmar';
-        const typed = form.elements.name.value.trim().split(/\s+/).filter(Boolean);
-        const words = typed.length > 2 ? [typed[0], typed.at(-1)] : typed;
+        const words = shortName(form.elements.name.value);
         if (!signing) write('Parte de', ['quem', 'você é']);
         else if (words.length) write('Feita para', words);
         else write('Feita para', step === 'confirmar' ? ['você'] : ['seu nome'], step === 'cadastrar');
@@ -116,6 +126,15 @@ export const createTag = (stage, form) => {
             update();
             // A página abre pronta: a costura só se mexe depois da primeira ação
             requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add('is-live')));
+        },
+        // Conta aberta: costura preta em volta, e a dourada avança com os pontos
+        member: (fullName, progress) => {
+            step = 'conta';
+            const words = shortName(fullName);
+            write('Feita para', words.length ? words : ['você']);
+            stage.classList.add('is-member');
+            stage.style.setProperty('--loose', 0);
+            stitches.forEach((stitch, i) => stitch.classList.toggle('is-gold', i < Math.round(progress * stitches.length)));
         }
     };
 };
