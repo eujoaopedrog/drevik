@@ -2910,13 +2910,17 @@ a.cart-help {
     /* 400px é a maior largura do botão do Google */
     grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
-    column-gap: clamp(2rem, 8vw, 9rem);
+    column-gap: clamp(1.5rem, 4vw, 5rem);
     align-items: start;
+}
+
+.account-page.is-guest > :not(.guest-tag, .guest-photo) {
+    grid-column: 1;
 }
 
 .account-page.is-guest .help-title {
     margin-bottom: 1.1rem;
-    font-size: clamp(2.4rem, 3.7vw, 3.5rem);
+    font-size: clamp(2.4rem, 3.7vw, 54px);
     line-height: 1.02;
     overflow-wrap: normal;
     /* Aqui a página sobe sozinha ao trocar de etapa: o título não inclina */
@@ -2932,6 +2936,143 @@ a.cart-help {
     padding: 0.85rem 1rem;
     border-left: 3px solid var(--luz);
     background: #171715;
+}
+
+/* A etiqueta no tecido */
+.guest-tag {
+    --loose: 0;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    position: sticky;
+    top: 0;
+    display: grid;
+    place-items: center;
+    height: 100svh;
+    margin: calc((var(--header-height) + 1.5rem) * -1) calc(var(--gutter) * -1) 0 0;
+    padding: var(--header-height) var(--gutter) 0 0;
+}
+
+.guest-tag::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("img/etiqueta-pano.webp?v=1") center / cover;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 22%), linear-gradient(#000 82%, transparent);
+    mask: linear-gradient(90deg, transparent, #000 22%), linear-gradient(#000 82%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+}
+
+.tag {
+    container-type: inline-size;
+    position: relative;
+    width: min(74%, 34rem);
+    aspect-ratio: 3 / 2;
+    color: #151412;
+    background: url("img/etiqueta.webp?v=1") center / 100% 100%;
+    border-radius: 2px;
+    /* Solta, a etiqueta pende e se afasta do tecido; costurada, assenta */
+    rotate: calc(-1.2deg - var(--loose) * 5deg);
+    transform-origin: 12% 0;
+    box-shadow:
+        1px 2px 3px rgba(0, 0, 0, 0.7),
+        calc(4px + var(--loose) * 12px) calc(7px + var(--loose) * 22px) calc(14px + var(--loose) * 26px) rgba(0, 0, 0, 0.62);
+}
+
+.tag > * {
+    position: absolute;
+}
+
+.tag > .logo-mark {
+    top: 12cqw;
+    left: 50%;
+    width: 9cqw;
+    translate: -50% -50%;
+}
+
+.tag-lead {
+    top: 17cqw;
+    inset-inline: 0;
+    font-size: 6.6cqw;
+    line-height: 1;
+    text-align: center;
+}
+
+.tag-name {
+    inset: 23.5cqw 8% 10cqw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 13cqw;
+    line-height: 1.04;
+    /* A tinta deixa a trama aparecer */
+    opacity: 0.93;
+}
+
+.tag-name > span {
+    white-space: nowrap;
+}
+
+.tag-name.is-waiting {
+    opacity: 0.26;
+}
+
+.tag-foot {
+    inset: auto 7.5cqw 5.8cqw;
+    display: flex;
+    justify-content: space-between;
+    font-size: 2.6cqw;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.tag-seam {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke-linecap: round;
+}
+
+.tag-seam .hole {
+    stroke: rgba(30, 24, 14, 0.5);
+    stroke-width: 2.6;
+}
+
+.tag-seam .shade {
+    stroke: rgba(30, 22, 8, 0.45);
+    stroke-width: 4.4;
+}
+
+.tag-seam .thread {
+    stroke: #bd8a2c;
+    stroke-width: 4;
+}
+
+.tag-seam .shine {
+    stroke: #efc873;
+    stroke-width: 1.2;
+}
+
+.tag-seam g :not(.hole) {
+    opacity: 0;
+}
+
+.tag-seam .is-sewn :not(.hole) {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .guest-tag.is-live .tag {
+        transition: rotate 0.9s var(--ease-out), box-shadow 0.9s var(--ease-out);
+    }
+
+    /* Um ponto por vez, como na máquina */
+    .guest-tag.is-live .is-sewn :not(.hole) {
+        transition: opacity 0.06s linear calc(var(--turn) * 0.7s);
+    }
 }
 
 .guest-photo {
@@ -2990,6 +3131,21 @@ a.cart-help {
     padding: 0 0.9rem;
     border: 1px solid rgba(236, 232, 223, 0.32);
     background: #171715;
+}
+
+/* Campo certo: a mesma linha da etiqueta passa na barra dele */
+#signup-form .cep-input {
+    background: repeating-linear-gradient(90deg, #d3a040 0 11px, transparent 11px 17px) 8px calc(100% - 5px) / 0 2px no-repeat #171715;
+}
+
+#signup-form .cep-input.is-sewn {
+    background-size: calc(100% - 16px) 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #signup-form .cep-input {
+        transition: background-size 0.7s linear;
+    }
 }
 
 .is-guest .cep-input:focus {
@@ -3121,6 +3277,22 @@ a.cart-help {
         display: block;
         max-width: calc(400px + 2 * var(--gutter));
         margin-inline: auto;
+    }
+
+    .guest-tag {
+        position: relative;
+        margin: calc((var(--header-height) + 1.5rem) * -1) calc(50% - 50vw) 1.5rem;
+        padding: var(--header-height) 0 0;
+        height: calc(var(--header-height) + 13rem);
+    }
+
+    .guest-tag::before {
+        -webkit-mask: linear-gradient(#000 70%, transparent);
+        mask: linear-gradient(#000 70%, transparent);
+    }
+
+    .tag {
+        width: 15rem;
     }
 
     .guest-photo {

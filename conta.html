@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=32">
+    <link rel="stylesheet" href="style.css?v=33">
     <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
     <script type="speculationrules">
     { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
@@ -50,6 +50,16 @@
 
     <main id="main" class="help-page">
         <div class="account-page" id="account-page" aria-busy="true">
+            <!-- A etiqueta: recebe o nome e é costurada conforme o cadastro avança (js/etiqueta.js) -->
+            <div class="guest-tag" id="guest-tag" aria-hidden="true" hidden>
+                <div class="tag">
+                    <span class="logo-mark"></span>
+                    <span class="script tag-lead"></span>
+                    <span class="display tag-name"></span>
+                    <span class="tag-foot"><span>Phase One</span><span>We Don’t Fold</span></span>
+                    <svg class="tag-seam" viewBox="0 0 600 400"></svg>
+                </div>
+            </div>
             <h1 class="display help-title" id="account-title" tabindex="-1">Minha conta</h1>
             <p id="account-notice" role="status"></p>
 
@@ -58,7 +68,8 @@
                     <p class="guest-lead">Acompanhe seus pedidos e use seus pontos.</p>
                 </div>
                 <div data-when="cadastrar" hidden>
-                    <p class="guest-lead">Já tem conta? <button type="button" class="link-btn" data-show="entrar">Entrar</button></p>
+                    <p class="guest-lead">A etiqueta leva o seu nome, e cada campo certo costura um lado dela.</p>
+                    <p>Já tem conta? <button type="button" class="link-btn" data-show="entrar">Entrar</button></p>
                 </div>
                 <ol class="order-steps guest-steps" data-when="cadastrar confirmar" aria-label="Etapas para criar a conta" hidden>
                     <li>Seus dados</li>
@@ -151,7 +162,6 @@
                     <button type="button" class="btn btn-primary btn-block" data-show="entrar">Voltar para entrar</button>
                 </div>
             </section>
-            <img class="guest-photo" id="guest-photo" src="img/galeria/the-process-costas-modelo.webp" width="1000" height="1250" alt="Camiseta The Process vista de trás, com a estampa de uma estrada que sobe a montanha" loading="lazy" hidden>
 
             <div id="account-home" hidden>
                 <section aria-labelledby="orders-heading">
@@ -237,6 +247,6 @@
     <script src="products.js?v=24"></script>
     <script src="script.js?v=27"></script>
     <script type="module" src="js/scroll.js?v=24"></script>
-    <script type="module" src="js/conta.js?v=26"></script>
+    <script type="module" src="js/conta.js?v=27"></script>
 </body>
 </html>

@@ -2,6 +2,8 @@
 // DREVIK — MINHA CONTA
 // Usa as funções de script.js (loadAccount, orderHTML, showToast).
 // =========================================
+import { createTag } from './etiqueta.js?v=1';
+
 const guest = $('#account-guest');
 const home = $('#account-home');
 const notice = $('#account-notice');
@@ -55,6 +57,7 @@ const TITLES = {
 };
 let step = 'entrar';
 let googleReady = false;
+const tag = createTag($('#guest-tag'), $('#signup-form'));
 
 const showStep = (name, { focus = true } = {}) => {
     step = name;
@@ -68,6 +71,7 @@ const showStep = (name, { focus = true } = {}) => {
         if (index === current) item.setAttribute('aria-current', 'step');
         else item.removeAttribute('aria-current');
     });
+    tag.show(name);
     // O sinal invisível impede a quebra de linha no meio de "e-mail"
     title.textContent = TITLES[name].replace('e-mail', 'e-\u2060mail');
     notice.textContent = '';
@@ -303,7 +307,7 @@ const refresh = async () => {
     page.removeAttribute('aria-busy');
     page.classList.toggle('is-guest', isGuest);
     guest.hidden = !isGuest;
-    $('#guest-photo').hidden = !isGuest;
+    $('#guest-tag').hidden = !isGuest;
     home.hidden = !account.user;
     if (account.user) {
         render(account.user);
