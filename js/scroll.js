@@ -38,10 +38,13 @@ if (lenis) {
     };
     requestAnimationFrame(frame);
 
-    // Painéis abertos seguram a rolagem da página
+    // Painéis abertos seguram a rolagem da página. Dentro deles a roda do mouse
+    // fica com o navegador, senão a sacola não rola.
     document.querySelectorAll('dialog').forEach(dialog => {
+        dialog.setAttribute('data-lenis-prevent', '');
         new MutationObserver(() => {
-            if (dialog.open) lenis.stop(); else lenis.start();
+            // Ao trocar de painel, um fecha e outro abre: só solta se não sobrar nenhum
+            if (document.querySelector('dialog[open]')) lenis.stop(); else lenis.start();
         }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
     });
 }

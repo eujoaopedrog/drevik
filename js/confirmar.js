@@ -97,7 +97,23 @@ channel?.addEventListener('message', ({ data }) => {
     next.href = 'conta.html';
 });
 
+// Só avisa que está diferente quando a senha repetida já não tem como ficar igual
+const checkRepeat = () => {
+    const { password, repeat } = passwordForm;
+    const same = repeat.value !== '' && repeat.value === password.value;
+    const wrong = !password.value.startsWith(repeat.value);
+    const hint = $('#repeat-password-hint');
+    hint.classList.toggle('is-ok', same);
+    hint.textContent = same ? '✓ As senhas são iguais.' : wrong ? 'As senhas estão diferentes.' : 'Digite a mesma senha de novo.';
+    if (same) {
+        repeat.removeAttribute('aria-invalid');
+        error.textContent = '';
+    }
+    return same;
+};
+passwordForm.repeat.addEventListener('input', checkRepeat);
 passwordForm.password.addEventListener('input', ({ target }) => {
+    checkRepeat();
     const enough = target.value.length >= 8;
     $('#new-password-hint').classList.toggle('is-ok', enough);
     $('#new-password-hint').textContent = enough ? '✓ Tamanho certo.' : 'Use 8 caracteres ou mais.';
@@ -105,11 +121,18 @@ passwordForm.password.addEventListener('input', ({ target }) => {
 $('#new-password-reveal').addEventListener('click', ({ currentTarget }) => {
     const visible = passwordForm.password.type === 'password';
     passwordForm.password.type = visible ? 'text' : 'password';
+    passwordForm.repeat.type = passwordForm.password.type;
     currentTarget.textContent = visible ? 'Ocultar' : 'Mostrar';
     currentTarget.setAttribute('aria-pressed', String(visible));
 });
 passwordForm.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (!checkRepeat()) {
+        error.textContent = 'As senhas estão diferentes. Digite a mesma nos dois campos.';
+        passwordForm.repeat.setAttribute('aria-invalid', 'true');
+        passwordForm.repeat.focus();
+        return;
+    }
     run(passwordForm.querySelector('[type="submit"]'), async () => {
         const { open } = await send('novaSenha', { code, password: passwordForm.password.value });
         passwordForm.reset();

@@ -3,7 +3,7 @@
 // script.js cuida da loja e funciona sozinho. Este módulo só acrescenta
 // movimento: se uma biblioteca não carregar, a compra continua intacta.
 // =========================================
-import { lenis, reducedMotion } from './scroll.js?v=21';
+import { lenis, reducedMotion } from './scroll.js?v=22';
 
 const { gsap, ScrollTrigger } = window;
 const root = document.documentElement;

@@ -1730,6 +1730,9 @@ main,
 .panel-body {
     flex: 1;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(236, 232, 223, 0.35) transparent;
     padding: 0 var(--gutter);
 }
 
