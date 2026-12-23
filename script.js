@@ -205,19 +205,28 @@ document.body.insertAdjacentHTML('beforeend', `
 
     <dialog class="panel panel-menu" id="menu-panel" aria-label="Menu">
         <div class="panel-header">
-            <span class="logo-mark" aria-hidden="true"></span>
+            <a class="logo" href="index.html" aria-label="DREVIK, página inicial"><span class="logo-mark" aria-hidden="true"></span></a>
             <button type="button" class="panel-close" data-close>Fechar</button>
         </div>
-        <nav class="menu-links" aria-label="Menu">
-            <a href="index.html">Início</a>
-            <a href="shop.html">Coleção</a>
-            <a href="index.html#manifesto">Manifesto</a>
-            <a href="index.html#como-comprar">Como comprar</a>
-            <a href="conta.html">Minha conta</a>
-            <a href="pedidos.html">Meus pedidos</a>
-            <a href="ajuda.html">Dúvidas</a>
-            <button type="button" id="menu-search">Buscar</button>
-            <button type="button" id="menu-saved">Salvas</button>
+        <nav class="menu-nav" aria-label="Menu">
+            <div class="menu-main">
+                <a href="index.html">Início</a>
+                <a href="shop.html">Coleção</a>
+                <a href="index.html#manifesto">Manifesto</a>
+                <a href="index.html#como-comprar">Como comprar</a>
+            </div>
+            <div class="menu-more">
+                <div>
+                    <a href="conta.html">Minha conta</a>
+                    <a href="pedidos.html">Meus pedidos</a>
+                    <button type="button" id="menu-saved">Peças salvas</button>
+                </div>
+                <div>
+                    <button type="button" id="menu-search">Buscar</button>
+                    <a href="ajuda.html">Dúvidas</a>
+                    <a href="https://wa.me/554199463742" data-wa="Olá, DREVIK! Tenho uma dúvida." target="_blank" rel="noopener">Suporte</a>
+                </div>
+            </div>
         </nav>
     </dialog>
 
@@ -228,6 +237,9 @@ const openPanel = (panel) => {
     if (!panel || panel.open) return;
     $$('dialog[open]').forEach(other => other.close());
     panel.showModal();
+    // O foco começa no painel, não no "Fechar": no iPhone o botão abria com um contorno em volta
+    panel.tabIndex = -1;
+    panel.focus();
 };
 
 $$('dialog.panel').forEach(panel => {
@@ -1386,6 +1398,12 @@ searchInput.addEventListener('input', (e) => {
 // =========================================
 // MENU MOBILE
 // =========================================
+// A página aberta fica marcada no menu
+const pageName = (path) => path.split('/').pop().replace('.html', '') || 'index';
+$$('#menu-panel .menu-nav a').forEach(link => {
+    if (link.origin === location.origin && !link.hash && pageName(link.pathname) === pageName(location.pathname)) link.setAttribute('aria-current', 'page');
+});
+
 const menuToggle = $('#menu-toggle');
 if (menuToggle) menuToggle.addEventListener('click', () => openPanel($('#menu-panel')));
 $('#menu-search').addEventListener('click', openSearch);

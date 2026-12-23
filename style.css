@@ -1698,6 +1698,10 @@ main,
     max-height: none;
 }
 
+.panel:focus {
+    outline: none;
+}
+
 .panel::backdrop {
     background: rgba(0, 0, 0, 0.6);
     backdrop-filter: blur(6px);
@@ -3589,35 +3593,66 @@ a.cart-help {
     grid-column: 1 / -1;
 }
 
-.menu-links {
+/* Menu: os destinos da loja em destaque e, embaixo, perto do polegar, o que é da pessoa */
+.panel-menu {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.menu-nav {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2.5rem;
+    padding: 1.25rem var(--gutter) calc(1.25rem + env(safe-area-inset-bottom));
+}
+
+.menu-main {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.1rem;
-    padding: 1.5rem var(--gutter);
+    gap: clamp(0.5rem, 1.8svh, 1.25rem);
 }
 
-.menu-links a,
-.menu-links button {
-    font-size: clamp(2.6rem, 13vw, 5rem);
+.menu-main a {
+    font-size: clamp(2.2rem, min(11.4vw, 9svh), 5.5rem);
     font-weight: 600;
     letter-spacing: -0.05em;
-    line-height: 1.08;
+    line-height: 1.15;
     text-decoration: none;
     text-transform: uppercase;
 }
 
-.menu-links a:hover,
-.menu-links button:hover {
+.menu-more {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.menu-more a,
+.menu-more button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    font-size: 1.125rem;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+}
+
+.menu-nav [aria-current="page"] {
     color: var(--luz);
 }
 
-.menu-links button {
-    font-size: clamp(1.6rem, 7vw, 3rem);
-}
-
-.menu-links a + button {
-    margin-top: 1.25rem;
+@media (hover: hover) {
+    .menu-nav a:hover,
+    .menu-nav button:hover {
+        color: var(--luz);
+    }
 }
 
 /* =========================================
