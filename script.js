@@ -192,14 +192,15 @@ document.body.insertAdjacentHTML('beforeend', `
     </dialog>
 
     <dialog class="panel panel-photo" id="photo-panel" aria-label="Foto ampliada">
-        <div class="panel-header">
-            <span class="panel-title" id="photo-counter"></span>
-            <button type="button" class="panel-close" data-close>Fechar</button>
-        </div>
-        <div class="photo-view">
-            <button type="button" class="photos-arrow" id="photo-prev" aria-label="Foto anterior">←</button>
-            <img id="photo-image" alt="">
-            <button type="button" class="photos-arrow" id="photo-next" aria-label="Próxima foto">→</button>
+        <div class="visor-wall" aria-hidden="true"></div>
+        <div class="visor-track"></div>
+        <button type="button" class="visor-arrow visor-prev" aria-label="Foto anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
+        <button type="button" class="visor-arrow visor-next" aria-label="Próxima foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
+        <button type="button" class="visor-close" aria-label="Fechar foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4 20 20M20 4 4 20"/></svg></button>
+        <div class="visor-bar">
+            <p class="sr-only visor-name" aria-live="polite"></p>
+            <div class="visor-steps"><span class="visor-frame" aria-hidden="true"></span></div>
+            <button type="button" class="visor-zoom">Chegar perto</button>
         </div>
     </dialog>
 
@@ -1605,7 +1606,8 @@ if (productLayout) {
             product.images[`${product.printSide}Flat`],
             product.images[`${otherSide}Flat`]
             // Mesmas fotos, todas em 4:5: a pessoa e a peça aparecem inteiras no quadro
-        ].map(image => ({ ...image, src: image.src.replace('/colecao/', '/galeria/') }));
+        ].map(image => ({ ...image, src: image.src.replace('/colecao/', '/galeria/1200/') }));
+        const photoShape = (image) => image.cortada ? 'is-cropped' : image.fundo?.length === 6 ? 'is-soft' : '';
         // Fundo oposto à cor da peça: preta sobre claro, off white sobre escuro
         document.documentElement.dataset.tone = colors0IsDark(product) ? 'light' : 'dark';
         const colors = product.colors;
@@ -1621,7 +1623,7 @@ if (productLayout) {
         const paintStage = (index) => {
             const wall = gallery[index].fundo || [product.studio.floor];
             const six = wall.length === 6 ? wall : Array(6).fill(wall[0]);
-            six.forEach((color, i) => productLayout.style.setProperty(`--wall-${i + 1}`, color));
+            [productLayout, $('#photo-panel')].forEach(place => six.forEach((color, i) => place.style.setProperty(`--wall-${i + 1}`, color)));
             const [r, g, b] = six[1].match(/\w\w/g).map(part => parseInt(part, 16));
             document.body.dataset.stage = r * 0.3 + g * 0.59 + b * 0.11 < 110 ? 'dark' : 'light';
             document.body.toggleAttribute('data-cropped', Boolean(gallery[index].cortada));
@@ -1632,7 +1634,7 @@ if (productLayout) {
             <div class="gallery" role="group" aria-label="Fotos da ${product.name}">
                 <div class="gallery-stage" id="photo-strip" tabindex="0" aria-label="Foto da peça. Deslize ou use as setas para trocar.">
                     ${gallery.map((image, i) => `
-                        <button type="button" class="photo-open${image.cortada ? ' is-cropped' : image.fundo?.length === 6 ? ' is-soft' : ''}" data-photo="${i}" tabindex="-1" aria-label="Ampliar: ${image.alt}">
+                        <button type="button" class="photo-open ${photoShape(image)}" data-photo="${i}" tabindex="-1" aria-label="Ampliar: ${image.alt}">
                             <img ${i === 0 ? `style="view-transition-name: tee-${product.slug}" fetchpriority="high"` : 'loading="lazy" decoding="async"'} src="${image.src}" alt="" width="1000" height="1250" draggable="false">
                         </button>
                     `).join('')}
@@ -1640,7 +1642,7 @@ if (productLayout) {
                 <div class="gallery-thumbs" id="photo-thumbs">
                     ${gallery.map((image, i) => `
                         <button type="button" data-thumb="${i}" aria-current="${i === 0}" aria-label="Mostrar: ${image.alt}">
-                            <img src="${image.src.replace('/galeria/', '/galeria/160/')}" alt="" width="160" height="200">
+                            <img src="${image.src.replace('/1200/', '/160/')}" alt="" width="160" height="200">
                         </button>
                     `).join('')}
                 </div>
@@ -1858,27 +1860,27 @@ if (productLayout) {
             if (event.key === 'Enter' && event.target === stage) stage.children[currentPhoto()].click();
         });
 
-        const photoPanel = $('#photo-panel');
-        const photoImage = $('#photo-image');
-        let photoIndex = 0;
-        const showPhoto = (index) => {
-            photoIndex = (index + gallery.length) % gallery.length;
-            photoImage.src = gallery[photoIndex].src;
-            photoImage.alt = gallery[photoIndex].alt;
-            $('#photo-counter').textContent = `Foto ${photoIndex + 1} de ${gallery.length}`;
-        };
+        // === Visor: carrega sozinho depois da página, para abrir na hora do toque ===
+        const sideName = { frente: 'Frente', costas: 'Costas' };
+        let viewer;
+        const loadViewer = () => viewer ||= import('./js/visor.js?v=2').then(({ createViewer }) => createViewer({
+            panel: $('#photo-panel'),
+            photos: gallery.map((image, i) => ({ ...image, big: image.src.replace('/1200/', '/2000/'), small: image.src.replace('/1200/', '/160/'), shape: photoShape(image), label: sideName[i % 2 ? otherSide : product.printSide] })),
+            paint: paintStage,
+            pageImage: (i) => {
+                stage.scrollTo({ left: i * stage.clientWidth, behavior: 'instant' });
+                return stage.children[i].querySelector('img');
+            },
+            open: openPanel
+        })).catch(() => { viewer = null; });
+        if (document.readyState === 'complete') loadViewer(); else window.addEventListener('load', loadViewer, { once: true });
 
-        $('#photo-strip').addEventListener('click', (event) => {
+        stage.addEventListener('click', async (event) => {
             const button = event.target.closest('[data-photo]');
             if (!button) return;
-            showPhoto(Number(button.dataset.photo));
-            openPanel(photoPanel);
-        });
-        $('#photo-prev').addEventListener('click', () => showPhoto(photoIndex - 1));
-        $('#photo-next').addEventListener('click', () => showPhoto(photoIndex + 1));
-        photoPanel.addEventListener('keydown', (event) => {
-            if (event.key === 'ArrowLeft') showPhoto(photoIndex - 1);
-            if (event.key === 'ArrowRight') showPhoto(photoIndex + 1);
+            // O mouse chega perto de onde clicou; dedo e teclado abrem a foto inteira
+            const point = event.pointerType === 'mouse' && event.detail ? { x: event.clientX, y: event.clientY } : null;
+            (await loadViewer())?.open(Number(button.dataset.photo), point);
         });
 
         const position = PRODUCTS.indexOf(product);

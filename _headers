@@ -3,7 +3,7 @@
 # Os códigos sha256 são dos scripts escritos dentro do HTML (speculationrules e o topo de
 # product.html): se um deles mudar, gere o código de novo.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'inline-speculation-rules' 'sha256-K5w/8LqHFR9dN3RPZRoTcG+zfTou8AHSdMKd+2DZY3k=' 'sha256-Zd7dgmvAWSvOVRASqfyktHP3NhlzOsky0LxclAgRdh8=' https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ https://cdn.jsdelivr.net/npm/lenis@1.3.4/dist/ https://accounts.google.com/gsi/client; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://viacep.com.br https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'inline-speculation-rules' 'sha256-K5w/8LqHFR9dN3RPZRoTcG+zfTou8AHSdMKd+2DZY3k=' 'sha256-um2bdS6d+eumwLVDb6JSDl46ZEiXB/kH1643/Tw+cZM=' https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ https://cdn.jsdelivr.net/npm/lenis@1.3.4/dist/ https://accounts.google.com/gsi/client; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://viacep.com.br https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff

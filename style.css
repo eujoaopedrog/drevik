@@ -1404,13 +1404,6 @@ body[data-stage="dark"] .site-header:not(.is-solid) {
     }
 }
 
-.photos-arrow {
-    flex: none;
-    width: 44px;
-    height: 44px;
-    font-size: 1.25rem;
-}
-
 .product-details {
     align-self: center;
     display: flex;
@@ -4524,34 +4517,238 @@ a.cart-help {
     text-underline-offset: 3px;
 }
 
+/* Visor: a mesma parede da página, agora na tela toda (js/visor.js) */
 .panel-photo {
+    --fg: var(--preto);
+    --bg: var(--osso);
     position: fixed;
     inset: 0;
     width: 100%;
     height: 100%;
     margin: 0;
+    overflow: hidden;
+    background: none;
+    transition: --wall-1 0.45s ease, --wall-2 0.45s ease, --wall-3 0.45s ease, --wall-4 0.45s ease, --wall-5 0.45s ease, --wall-6 0.45s ease, color 0.3s ease;
+}
+
+body[data-stage="dark"] .panel-photo {
+    --fg: var(--osso);
+    --bg: var(--preto);
 }
 
 .panel-photo[open] {
-    animation-name: painel-topo;
+    display: block;
+    animation: none;
 }
 
-.photo-view {
-    flex: 1;
-    min-height: 0;
+.panel-photo::backdrop {
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+.visor-wall,
+.visor-wall::before,
+.visor-track {
+    position: absolute;
+    inset: 0;
+}
+
+.visor-wall {
+    background: linear-gradient(var(--wall-4), var(--wall-5) 48%, var(--wall-6));
+}
+
+.visor-wall::before {
+    content: "";
+    background: linear-gradient(var(--wall-1), var(--wall-2) 48%, var(--wall-3));
+    -webkit-mask-image: linear-gradient(90deg, #000 20%, transparent 80%);
+    mask-image: linear-gradient(90deg, #000 20%, transparent 80%);
+}
+
+.visor-track {
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: zoom-in;
+}
+
+.is-near .visor-track {
+    cursor: zoom-out;
+}
+
+.is-held .visor-track {
+    cursor: grabbing;
+}
+
+.visor-photo {
+    --side: 6%;
+    --top: 0%;
+    --foot: 0%;
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    object-fit: cover;
+    -webkit-touch-callout: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--top), #000 calc(100% - var(--foot)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--top), #000 calc(100% - var(--foot)), transparent);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+}
+
+.visor-photo.is-soft {
+    --side: 11%;
+    --top: 4%;
+}
+
+.visor-photo.is-cropped {
+    --side: 1%;
+}
+
+.has-room .visor-photo {
+    --foot: 16%;
+}
+
+.visor-close,
+.visor-arrow {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    transition: background-color 0.25s ease, opacity 0.25s ease;
+}
+
+.visor-close {
+    top: max(0.6rem, env(safe-area-inset-top));
+    right: calc(var(--gutter) - 0.75rem);
+}
+
+.visor-close svg,
+.visor-arrow svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+
+.visor-arrow {
+    top: calc(50% - 1.5rem);
+}
+
+.visor-prev {
+    left: calc(var(--gutter) - 0.75rem);
+}
+
+.visor-next {
+    right: calc(var(--gutter) - 0.75rem);
+}
+
+.visor-arrow:disabled {
+    opacity: 0.25;
+}
+
+/* Quem usa o dedo arrasta a foto */
+@media (hover: none) {
+    .visor-arrow {
+        display: none;
+    }
+}
+
+.visor-bar {
+    position: absolute;
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
     display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0 var(--gutter) var(--gutter);
+    align-items: stretch;
+    gap: 0.6rem;
+    pointer-events: none;
 }
 
-.photo-view img {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    object-fit: contain;
+.visor-bar button {
+    pointer-events: auto;
 }
+
+/* As mesmas miniaturas da página; a moldura anda junto com o dedo */
+.visor-steps {
+    --gap: 0.4rem;
+    --thumb: clamp(2rem, 10.4vw, 3.25rem);
+    position: relative;
+    display: flex;
+    gap: var(--gap);
+    transition: opacity 0.25s ease, transform 0.35s var(--ease-out), visibility 0.35s;
+}
+
+.visor-steps button {
+    width: var(--thumb);
+    aspect-ratio: 4 / 5;
+}
+
+.visor-steps img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.6;
+    transition: opacity 0.25s ease;
+}
+
+.visor-steps :is([aria-current="true"], button:hover) img {
+    opacity: 1;
+}
+
+.visor-frame {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 1;
+    width: var(--thumb);
+    border: 2px solid var(--fg);
+    translate: calc((var(--thumb) + var(--gap)) * var(--at, 0));
+    pointer-events: none;
+}
+
+.visor-zoom {
+    min-height: 3rem;
+    padding: 0 clamp(0.7rem, 3.6vw, 1.4rem);
+    border: 1px solid var(--fg);
+    white-space: nowrap;
+    font-weight: 600;
+    transition: background-color 0.25s ease;
+}
+
+/* De perto só a estampa importa */
+.is-near .visor-steps {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(1rem);
+}
+
+.is-near .visor-zoom,
+.is-near .visor-close,
+.is-near .visor-arrow {
+    background: var(--bg);
+}
+
+.is-near .visor-arrow:disabled {
+    opacity: 0;
+}
+
+.is-closing :is(.visor-bar, .visor-close, .visor-arrow) {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.panel-photo[open] :is(.visor-bar, .visor-close) {
+    animation: visor-entra 0.35s 0.22s ease backwards;
+}
+
+@keyframes visor-entra {
+    from { opacity: 0; }
+}
+
 
 .search-input {
     margin: 0 var(--gutter);

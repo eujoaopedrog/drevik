@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=36">
+    <link rel="stylesheet" href="style.css?v=37">
     <!-- A foto principal começa a baixar antes de a página ser montada -->
     <script>
     (() => {
@@ -32,7 +32,7 @@
         link.as = 'image';
         link.fetchPriority = 'high';
         // Só a Stay Hard tem a estampa principal na frente (printSide em products.js)
-        link.href = `img/galeria/${slug}-${slug === 'stay-hard' ? 'frente' : 'costas'}-modelo.webp`;
+        link.href = `img/galeria/1200/${slug}-${slug === 'stay-hard' ? 'frente' : 'costas'}-modelo.webp`;
         document.head.appendChild(link);
     })();
     </script>
@@ -117,8 +117,8 @@
         <button type="button" class="btn btn-primary" id="buy-bar-btn">Escolher tamanho</button>
     </div>
 
-    <script src="products.js?v=25"></script>
-    <script src="script.js?v=30"></script>
+    <script src="products.js?v=26"></script>
+    <script src="script.js?v=31"></script>
     <script type="module" src="js/scroll.js?v=25"></script>
 </body>
 </html>
