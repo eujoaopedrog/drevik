@@ -130,7 +130,7 @@ document.body.insertAdjacentHTML('beforeend', `
                 <label class="pay-field"><span>E-mail</span>
                     <input class="cep-input" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" required data-error="Confira o e-mail."></label>
                 <label class="pay-field"><span>WhatsApp com DDD</span>
-                    <input class="cep-input" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" placeholder="(00) 00000-0000" required data-error="Confira o número com DDD."></label>
+                    <input class="cep-input" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="(00) 00000-0000" required data-error="Confira o WhatsApp: DDD e o número com 9 na frente."></label>
                 <label class="pay-field"><span>CEP</span>
                     <input class="cep-input" name="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" required data-error="Confira o CEP: são 8 números."></label>
                 <fieldset class="delivery-options" id="pay-delivery" hidden></fieldset>
@@ -162,7 +162,7 @@ document.body.insertAdjacentHTML('beforeend', `
                 </dl>
                 <p class="pay-error" id="pay-error" role="alert"></p>
                 <button type="submit" class="btn btn-primary btn-block cart-checkout" id="pay-submit">Pagar com Pix ou cartão</button>
-                <p class="pay-note">O pagamento é feito na página do Mercado Pago. <button type="button" id="pay-back">Voltar à sacola</button></p>
+                <p class="pay-note">O pagamento abre em uma página segura. <button type="button" id="pay-back">Voltar à sacola</button></p>
             </div>
         </form>
     </dialog>
@@ -942,9 +942,62 @@ const isCpf = (value) => {
 const formatCpf = (value) => value.replace(/\D/g, '').slice(0, 11)
     .replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
 
+// Telefone do Brasil: DDD que existe, mais celular (9 na frente) ou fixo (2 a 5)
+const DDD = /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])/;
+const isPhone = (value) => {
+    const number = value.replace(/\D/g, '');
+    return DDD.test(number) && /^..(9\d{8}|[2-5]\d{7})$/.test(number);
+};
+const formatPhone = (value) => {
+    let number = value.replace(/\D/g, '').replace(/^0+/, '');
+    // Colado ou preenchido com o +55 do Brasil. O 55 também é DDD, no Rio Grande do Sul
+    if (number.startsWith('55') && (number.length > 12 || (number.length === 12 && !isPhone(number.slice(0, 11))))) number = number.slice(2);
+    number = number.slice(0, 11);
+    if (number.length < 3) return number && `(${number}`;
+    const cut = number.length > 10 ? 7 : 6;
+    return `(${number.slice(0, 2)}) ${number.slice(2, cut)}${number.length > cut ? `-${number.slice(cut)}` : ''}`;
+};
+
+const MASKS = { cpf: formatCpf, phone: formatPhone };
+const PHONE_CPF_CHECKS = {
+    cpf: (digits, value) => digits.length < 11 ? ['Faltam números no CPF.', false] : isCpf(value) ? ['✓ CPF certo.', true] : ['Esse CPF não existe. Confira os números.', false],
+    phone: (digits, value) => digits.length > 1 && !DDD.test(digits) ? ['Esse DDD não existe.', false]
+        : isPhone(value) ? ['✓ Telefone certo.', true] : digits.length < 10 ? ['Faltam números no telefone.', false] : ['Confira o telefone. Celular começa com 9 depois do DDD.', false]
+};
+// Escreve o aviso embaixo do campo e impede o envio enquanto estiver errado
+const checkField = (field, typing = false) => {
+    const hint = field.closest('.pay-field')?.querySelector('[data-hint]');
+    if (!hint) return;
+    const digits = field.value.replace(/\D/g, '');
+    const [message, right] = digits ? PHONE_CPF_CHECKS[field.name](digits, field.value) : ['', true];
+    // No meio da digitação ainda não é erro faltar número
+    const waiting = typing && message.startsWith('Faltam');
+    field.setCustomValidity(right ? '' : message);
+    field.toggleAttribute('aria-invalid', false);
+    if (!right && !waiting) field.setAttribute('aria-invalid', 'true');
+    hint.textContent = !digits || waiting ? hint.dataset.hint : message;
+    hint.classList.toggle('is-ok', Boolean(digits) && right);
+};
+document.addEventListener('input', ({ target }) => {
+    const mask = MASKS[target.name];
+    if (!mask || !target.matches('input')) return;
+    // O cursor continua depois do mesmo número, para dar para corrigir no meio
+    const before = target.value.slice(0, target.selectionStart).replace(/\D/g, '').length;
+    const atEnd = target.selectionStart === target.value.length;
+    target.value = mask(target.value);
+    if (!atEnd) {
+        let at = 0;
+        for (let seen = 0; at < target.value.length && seen < before; at++) if (/\d/.test(target.value[at])) seen++;
+        target.setSelectionRange(at, at);
+    }
+    checkField(target, true);
+});
+document.addEventListener('change', ({ target }) => { if (MASKS[target.name]) checkField(target); });
+// Campo errado dentro de uma parte recolhida: abre para a pessoa ver
+document.addEventListener('invalid', ({ target }) => { target.closest('details')?.setAttribute('open', ''); }, true);
+
 const fieldValid = (field) => {
-    const digits = field.value.replace(/\D/g, '').length;
-    if (field.name === 'phone') return digits === 10 || digits === 11;
+    if (field.name === 'phone') return isPhone(field.value);
     if (field.name === 'cep') return Boolean(findShipping(field.value));
     if (field.name === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(field.value.trim());
     if (field.name === 'cpf') return isCpf(field.value);
@@ -963,7 +1016,8 @@ const fillSaved = (place, cep) => {
 const openPay = () => {
     try {
         const saved = JSON.parse(localStorage.getItem(CUSTOMER_STORAGE_KEY)) || {};
-        ['name', 'email', 'phone'].forEach(key => { payFields[key].value ||= saved[key] || ''; });
+        ['name', 'email'].forEach(key => { payFields[key].value ||= saved[key] || ''; });
+        payFields.phone.value ||= formatPhone(saved.phone || '');
         fillSaved(saved.place, saved.cep);
     } catch { /* sem dados salvos, começa em branco */ }
     payFields.cep.value = cepInput.value;
@@ -975,7 +1029,7 @@ const openPay = () => {
         if (!user) return;
         payFields.name.value ||= user.name || '';
         payFields.email.value ||= user.email || '';
-        payFields.phone.value ||= user.phone || '';
+        payFields.phone.value ||= formatPhone(user.phone || '');
         if (!payFields.cep.value && user.cep) {
             payFields.cep.value = cepInput.value = formatCep(user.cep);
             fillSaved(user.place, user.cep);
@@ -999,7 +1053,6 @@ payForm.addEventListener('input', (e) => {
     if (e.target.type === 'radio') return;
     e.target.removeAttribute('aria-invalid');
     $('#pay-error').textContent = '';
-    if (e.target.name === 'cpf') e.target.value = formatCpf(e.target.value);
     if (e.target.name === 'uf') e.target.value = e.target.value.toUpperCase();
     if (e.target.name !== 'cep') return;
     e.target.value = formatCep(e.target.value);
@@ -1591,7 +1644,7 @@ if (productLayout) {
                     </div>
                     ${product.isSoldOut ? '' : '<button type="button" class="btn btn-block" id="btn-buy-now">Comprar agora</button>'}
                     <ul class="product-hints">
-                        <li>Pix, boleto ou cartão, na página do Mercado Pago. O frete aparece na sacola, pelo CEP.</li>
+                        <li>Pix, boleto ou cartão, em até 3x sem juros. O frete aparece na sacola, pelo CEP.</li>
                         ${pairForFreeShipping ? '<li>Levando duas peças, o frete sai grátis.</li>' : ''}
                     </ul>
                     <button type="button" class="share-btn" id="share-product">Compartilhar esta peça</button>

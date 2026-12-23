@@ -3,7 +3,7 @@
 // GET  /api/conta             dados, pontos e pedidos de quem está conectado
 // POST /api/conta { action }  entrar, google, cadastrar, confirmar, senha, codigo, novaSenha, perfil, pedido, sair
 // =========================================
-import { DAY, EMAIL, TOO_MANY, clientAddress, digits, hasAccounts, hashFor, json, openDb, overLimit, randomToken, refuse, seal, text, unseal } from '../_lib/base.js';
+import { DAY, EMAIL, TOO_MANY, clientAddress, digits, hasAccounts, hashFor, isPhone, json, openDb, overLimit, phoneOf, randomToken, refuse, seal, text, unseal } from '../_lib/base.js';
 import { currentCustomer, emailFor, endCookie, endSession, firebase, isCpf, saveCustomerData, saveIdentity, startSession } from '../_lib/contas.js';
 import { confirmEmail, hasEmail, passwordEmail, sendEmail } from '../_lib/email.js';
 import { hasServiceAccount, passwordCode } from '../_lib/google.js';
@@ -11,7 +11,6 @@ import { syncShipments } from '../_lib/envio.js';
 import { CODE_PATTERN, pointsOf, publicOrder, syncOpenOrders } from '../_lib/pedidos.js';
 
 const WRONG_LOGIN = 'Não encontramos uma conta com esses dados. Confira e tente de novo.';
-const isPhone = (phone) => /^\d{10,11}$/.test(phone);
 
 export const onRequestGet = async ({ request, env }) => {
     if (!hasAccounts(env)) return json({ active: false, user: null });
@@ -148,7 +147,7 @@ const actions = {
     async cadastrar({ env, db, body, ip, origin, later }) {
         const name = text(body.name, 80);
         const email = text(body.email, 120).toLowerCase();
-        const phone = digits(body.phone);
+        const phone = phoneOf(body.phone);
         const cpf = digits(body.cpf);
         const password = typeof body.password === 'string' ? body.password : '';
         if (name.length < 3) return refuse('Escreva seu nome completo.');
@@ -224,7 +223,7 @@ const actions = {
 
     async perfil({ env, db, body, customer }) {
         const name = text(body.name, 80);
-        const phone = digits(body.phone);
+        const phone = phoneOf(body.phone);
         const cpf = digits(body.cpf);
         if (name.length < 3) return refuse('Escreva seu nome completo.');
         if (phone && !isPhone(phone)) return refuse('Confira o telefone com DDD.');
@@ -240,7 +239,7 @@ const actions = {
     // Compra feita sem entrar na conta passa a valer no histórico e nos pontos
     async pedido({ env, db, body, customer }) {
         const code = text(body.code, 12).toUpperCase();
-        const phone = digits(body.phone);
+        const phone = phoneOf(body.phone);
         if (await overLimit(env, db, 'pedido', customer.id, 15, 60)) return refuse(TOO_MANY, 429);
         const { meta } = CODE_PATTERN.test(code) && phone
             ? await db.prepare('UPDATE orders SET user_id = ? WHERE code = ? AND phone_hash = ? AND user_id IS NULL')

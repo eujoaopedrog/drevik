@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=26">
+    <link rel="stylesheet" href="style.css?v=27">
     <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
     <script type="speculationrules">
     { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
@@ -61,7 +61,7 @@
                 <label class="pay-field"><span>Código do pedido</span>
                     <input class="cep-input" name="code" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="DRV-000000" required></label>
                 <label class="pay-field"><span>WhatsApp usado na compra</span>
-                    <input class="cep-input" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="16" placeholder="(00) 00000-0000" required></label>
+                    <input class="cep-input" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="(00) 00000-0000" required></label>
                 <p class="pay-error" id="order-form-error" role="alert"></p>
                 <button type="submit" class="btn btn-primary">Acompanhar</button>
             </form>
@@ -98,7 +98,7 @@
     </footer>
 
     <script src="products.js?v=24"></script>
-    <script src="script.js?v=24"></script>
-    <script type="module" src="js/scroll.js?v=22"></script>
+    <script src="script.js?v=25"></script>
+    <script type="module" src="js/scroll.js?v=23"></script>
 </body>
 </html>

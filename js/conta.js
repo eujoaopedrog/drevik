@@ -123,7 +123,6 @@ const suggestEmail = () => {
 emailField.addEventListener('change', suggestEmail);
 
 signup.addEventListener('input', ({ target }) => {
-    if (target.name === 'cpf') target.value = formatCpf(target.value);
     if (target.name === 'password') {
         const enough = target.value.length >= 8;
         passwordHint.classList.toggle('is-ok', enough);
@@ -290,9 +289,11 @@ const render = (user) => {
 
     const profile = $('#profile-form').elements;
     profile.name.value = user.name || '';
-    profile.phone.value = user.phone || '';
+    profile.phone.value = formatPhone(user.phone || '');
     profile.cpf.value = '';
     profile.cpf.placeholder = user.cpfEnd ? `Cadastrado, termina em ${user.cpfEnd}` : '000.000.000-00';
+    checkField(profile.phone);
+    checkField(profile.cpf);
     $('#profile-email').textContent = user.email;
 };
 

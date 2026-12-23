@@ -29,6 +29,13 @@ export const hasAccounts = (env) => Boolean(hasDatabase(env) && env.FIREBASE_API
 export const text = (value, max) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
 export const digits = (value) => text(value, 60).replace(/\D/g, '');
 
+// Telefone do Brasil, sem o +55: DDD que existe, mais celular (9 na frente) ou fixo (2 a 5)
+export const phoneOf = (value) => {
+    const number = digits(value);
+    return number.length > 11 && number.startsWith('55') ? number.slice(2) : number;
+};
+export const isPhone = (phone) => /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])(9\d{8}|[2-5]\d{7})$/.test(phone);
+
 export const EMAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/;
 
 export const DAY = 24 * 60 * 60 * 1000;

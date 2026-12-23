@@ -3,7 +3,7 @@
 // GET  /api/pagamento  diz se o pagamento está ligado
 // POST /api/pagamento  guarda o pedido, cria a cobrança no Mercado Pago e devolve o endereço dela
 // =========================================
-import { DAY, EMAIL, TOO_MANY, canSell, clientAddress, digits, hashFor, json, openDb, overLimit, refuse, seal, text } from '../_lib/base.js';
+import { DAY, EMAIL, TOO_MANY, canSell, clientAddress, digits, hashFor, isPhone, json, openDb, overLimit, phoneOf, refuse, seal, text } from '../_lib/base.js';
 import { currentCustomer, isCpf, saveCustomerData } from '../_lib/contas.js';
 import { quoteShipping } from '../_lib/envio.js';
 import { PAY_TIME, PAY_TIME_WITH_POINTS, POINTS_BALANCE, pointsOf, reservedSince } from '../_lib/pedidos.js';
@@ -31,7 +31,7 @@ export const onRequestPost = async ({ request, env, data: { body } }) => {
     const customer = {
         name: text(body.customer?.name, 80),
         email: text(body.customer?.email, 120).toLowerCase(),
-        phone: digits(body.customer?.phone),
+        phone: phoneOf(body.customer?.phone),
         cpf: digits(body.customer?.cpf),
         cep: digits(body.customer?.cep),
         // Campos separados porque a etiqueta da transportadora pede cada um
@@ -48,7 +48,7 @@ export const onRequestPost = async ({ request, env, data: { body } }) => {
     customer.address = [place.street, place.number, place.complement].filter(Boolean).join(', ');
     customer.city = `${place.district}, ${place.city}/${place.uf}`;
     const note = text(body.note, 240);
-    if (customer.name.length < 3 || !/^\d{10,11}$/.test(customer.phone)) return refuse('Confira nome e WhatsApp.');
+    if (customer.name.length < 3 || !isPhone(customer.phone)) return refuse('Confira nome e WhatsApp.');
     if (!isCpf(customer.cpf)) return refuse('Confira o CPF.');
     if (place.street.length < 3 || !place.number || place.district.length < 2 || place.city.length < 2 || !/^[A-Z]{2}$/.test(place.uf)) {
         return refuse('Confira o endereço: rua, número, bairro, cidade e estado.');

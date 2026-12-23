@@ -85,7 +85,7 @@ confirmButton.addEventListener('click', () => run(confirmButton, async () => {
     steps[1].removeAttribute('aria-current');
     steps[2].classList.add('is-done');
     steps[2].setAttribute('aria-current', 'step');
-    finish('E-mail confirmado', 'Sua conta está ativa. Entre para acompanhar seus pedidos e juntar pontos.', { label: 'Entrar na conta', href: 'conta.html?de=confirmar' });
+    finish('E-mail confirmado', 'Sua conta está ativa. Entre com seu e-mail e senha para acompanhar seus pedidos e juntar pontos.', { label: 'Entrar na conta', href: 'conta.html?de=confirmar' });
     channel?.postMessage('confirmou');
 }));
 
