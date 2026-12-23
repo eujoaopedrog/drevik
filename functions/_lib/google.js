@@ -42,6 +42,9 @@ const accessToken = async (account) => {
     return access.token;
 };
 
+// Motivo da recusa para o registro, sem e-mail nem endereço
+const reasonOf = (data) => String(data.error?.message || 'sem motivo').replace(/\S*(@|:\/\/)\S*/g, '…').slice(0, 200);
+
 // { code } com o código do link, {} se não houver conta com esse e-mail, ou erro se a chave não funcionar
 export const passwordCode = async (env, email) => {
     const account = readAccount(env);
@@ -58,5 +61,5 @@ export const passwordCode = async (env, email) => {
     }
     if (/^EMAIL_NOT_FOUND/.test(data.error?.message)) return {};
     if (response.status === 401) access = null;
-    throw new Error(`Firebase não gerou o link: ${response.status}`);
+    throw new Error(`Firebase não gerou o link: ${response.status} ${reasonOf(data)}`);
 };
