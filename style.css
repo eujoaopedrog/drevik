@@ -642,9 +642,13 @@ main,
 }
 
 .manifesto-title {
-    max-width: 9.5em;
     font-size: clamp(3rem, 10vw, 15rem);
-    line-height: 0.9;
+    line-height: 1.04;
+    white-space: nowrap;
+}
+
+.manifesto-title span {
+    display: block;
 }
 
 .manifesto-text {
@@ -652,6 +656,18 @@ main,
     margin-left: auto;
     font-size: clamp(1.1rem, 1.5vw, 1.5rem);
     line-height: 1.45;
+}
+
+.manifesto-text p + p {
+    margin-top: 1.2em;
+}
+
+.manifesto-text .manifesto-sign {
+    margin-top: 0.5em;
+    color: var(--luz);
+    font-family: Playball, var(--font-script);
+    font-size: clamp(2.6rem, 4vw, 4.6rem);
+    line-height: 1.2;
 }
 
 /* =========================================
@@ -3796,7 +3812,7 @@ a.cart-help {
     }
 
     .manifesto-title {
-        font-size: 13.4vw;
+        font-size: 10.4vw;
     }
 
     .howto,
