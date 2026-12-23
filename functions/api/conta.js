@@ -216,7 +216,7 @@ const actions = {
     async senha({ env, db, body, ip, origin, later }) {
         const login = text(body.login, 120);
         if (!login) return refuse('Escreva seu e-mail, CPF ou telefone.');
-        if (await overLimit(env, db, 'senha', ip, 5, 60) || await overLimit(env, db, 'senha', login.toLowerCase(), 3, 60)) return refuse(TOO_MANY, 429);
+        if (await overLimit(env, db, 'senha', ip, 30, 60) || await overLimit(env, db, 'senha', login.toLowerCase(), 20, 60)) return refuse(TOO_MANY, 429);
         const email = await emailFor(env, db, login);
         if (email && EMAIL.test(email)) later(sendPassword(env, origin, email));
         return json({ ok: true });
