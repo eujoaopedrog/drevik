@@ -3638,32 +3638,154 @@ a.cart-help {
     }
 }
 
-/* Tamanho, entrega, dados e acesso */
-.home-pairs {
+/* Cadastro: quatro dados, costurados quando estão prontos */
+.record {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: clamp(3rem, 5vw, 5rem) clamp(2rem, 7vw, 8rem);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
 }
 
-.home-pairs > section {
+.record-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    min-height: 13rem;
+    padding: 1.4rem;
+    border: 2px dashed rgba(236, 232, 223, 0.28);
+}
+
+.record-item.is-done {
+    border-color: #d3a040;
+    background: #171715;
+}
+
+.record-item h3 {
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.record-item p {
+    max-width: 100%;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.record-item strong {
+    display: block;
+    font-weight: 600;
+    color: var(--luz);
+}
+
+.record-item .link-btn {
+    margin-top: auto;
+}
+
+.record-go {
+    margin-top: 1.5rem;
+}
+
+.home-access {
+    max-width: 40rem;
     padding-top: 1.5rem;
     border-top: 1px solid rgba(236, 232, 223, 0.22);
 }
 
-.home-fit {
-    margin-top: 1.5rem;
+/* Pop-up do cadastro: a etiqueta de um lado, a pergunta do outro */
+.panel-cadastro {
+    position: fixed;
+    inset: 0;
+    width: min(64rem, calc(100% - 2rem));
+    height: fit-content;
+    min-height: min(34rem, calc(100% - 2rem));
+    max-height: calc(100% - 2rem);
+    margin: auto;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
 }
 
-.home-fit h3 {
+.panel-cadastro[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    animation-name: painel-topo;
+}
+
+.panel-cadastro .guest-tag {
+    grid-area: auto;
+    height: auto;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.panel-cadastro .guest-tag::before {
+    -webkit-mask: none;
+    mask: none;
+}
+
+.panel-cadastro .tag {
+    position: sticky;
+    width: 82%;
+}
+
+.cadastro-form {
+    align-content: start;
+    padding: 1.25rem clamp(1.25rem, 3vw, 2.5rem) 2rem;
+}
+
+.cadastro-top {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0 0.6rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    color: var(--luz);
+}
+
+.cadastro-top .panel-close {
+    color: var(--fg);
+}
+
+.cadastro-form .cadastro-title {
+    font-size: clamp(2rem, 3.4vw, 3.1rem);
+    letter-spacing: -0.045em;
+}
+
+.cadastro-title:focus {
+    outline: 0;
+}
+
+.cadastro-form .btn-block {
+    justify-self: stretch;
+}
+
+.panel-cadastro .cep-input {
+    min-height: 52px;
+    padding: 0 0.9rem;
+    border: 1px solid rgba(236, 232, 223, 0.32);
+    background: #1c1c1a;
+}
+
+.panel-cadastro .cep-input:focus {
+    border-color: var(--luz);
+}
+
+.panel-cadastro .pay-error {
+    margin: 0;
+}
+
+.home-fit {
+    min-width: 0;
+    border: 0;
+}
+
+.home-fit legend {
     margin-bottom: 0.6rem;
-    font-size: 1rem;
     font-weight: 600;
 }
 
-.home-fit h3 span {
+.home-fit legend span {
+    margin-left: 0.35rem;
     font-weight: 400;
     color: rgba(236, 232, 223, 0.7);
 }
@@ -3677,19 +3799,96 @@ a.cart-help {
     display: block;
 }
 
-.home-data > div {
+.fit-options {
     display: grid;
-    grid-template-columns: 6rem minmax(0, 1fr);
-    gap: 1rem;
-    padding: 0.45rem 0;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
 }
 
-.home-data dt {
-    color: rgba(236, 232, 223, 0.7);
+.fit-options label {
+    position: relative;
+    cursor: pointer;
 }
 
-.home-data dd {
-    overflow-wrap: anywhere;
+.fit-options input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.fit-options span {
+    display: grid;
+    place-items: center;
+    min-height: 52px;
+    border: 1px solid rgba(236, 232, 223, 0.32);
+    font-weight: 500;
+}
+
+.fit-options :checked + span {
+    background: var(--fg);
+    color: var(--bg);
+}
+
+.fit-options :focus-visible + span {
+    outline: 2px solid var(--luz);
+    outline-offset: 3px;
+}
+
+/* Lembrete nas outras páginas: a própria etiqueta, no canto da tela */
+.cadastro-card {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 850;
+    display: grid;
+    gap: 0.6rem;
+    width: min(23rem, calc(100vw - 2rem));
+    padding: 1.6rem 1.6rem 1.3rem;
+    color: #151412;
+    background: url("img/etiqueta.webp?v=1") center / 100% 100%;
+    box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.5), 6px 14px 34px rgba(0, 0, 0, 0.45);
+    animation: painel-topo 0.45s var(--ease-out);
+}
+
+.cadastro-card::before {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    border: 2px dashed #b27f22;
+    pointer-events: none;
+}
+
+.cadastro-card > * {
+    position: relative;
+}
+
+.cadastro-card h2 {
+    font-size: 1.6rem;
+}
+
+.cadastro-card p {
+    line-height: 1.4;
+}
+
+.cadastro-card > div {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.cadastro-card .btn {
+    min-height: 48px;
+    background: #151412;
+    border-color: #151412;
+    color: var(--osso);
+}
+
+.cadastro-card .link-btn {
+    color: inherit;
 }
 
 .account-leave {
@@ -3759,8 +3958,83 @@ a.cart-help {
         font-size: min(1.35rem, 5.4vw);
     }
 
-    .home-pairs {
-        grid-template-columns: minmax(0, 1fr);
+    .record {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .record-item {
+        min-height: 12rem;
+        padding: 1.1rem;
+    }
+
+    .record-go {
+        width: 100%;
+    }
+
+    /* No celular o pop-up sobe do pé da tela, com a etiqueta em cima */
+    .panel-cadastro {
+        inset: auto 0 0;
+        width: 100%;
+        min-height: 0;
+        max-height: 86svh;
+        margin: 0;
+    }
+
+    .panel-cadastro[open] {
+        display: block;
+    }
+
+    .panel-cadastro .guest-tag {
+        height: 8.75rem;
+        min-height: 0;
+    }
+
+    .panel-cadastro .guest-tag::before {
+        -webkit-mask: linear-gradient(#000 70%, transparent);
+        mask: linear-gradient(#000 70%, transparent);
+    }
+
+    .panel-cadastro .tag {
+        position: relative;
+        width: 9.5rem;
+    }
+
+    /* Nesse tamanho o rodapé da etiqueta não se lê */
+    .panel-cadastro .tag-foot {
+        display: none;
+    }
+
+    .cadastro-form {
+        gap: 0.7rem;
+        padding: 0.5rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+    }
+
+    .cadastro-form .cadastro-title {
+        font-size: 1.65rem;
+    }
+
+    .cadastro-form > p {
+        font-size: 0.95rem;
+        line-height: 1.4;
+    }
+
+    .panel-cadastro .cep-input,
+    .fit-options span {
+        min-height: 48px;
+    }
+
+    .cadastro-form .btn-block {
+        min-height: 50px;
+    }
+
+    .cadastro-card {
+        right: 1rem;
+        bottom: calc(1rem + env(safe-area-inset-bottom));
+    }
+
+    /* Acima da barra de compra */
+    body[data-page="product"] .cadastro-card {
+        bottom: calc(84px + env(safe-area-inset-bottom));
     }
 }
 

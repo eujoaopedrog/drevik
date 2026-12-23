@@ -114,9 +114,9 @@ export const createTag = (stage, form) => {
         stage.style.setProperty('--loose', 1 - sewn / 4);
     };
 
-    form.addEventListener('input', update);
-    form.addEventListener('change', update);
-    form.addEventListener('reset', () => setTimeout(update));
+    form?.addEventListener('input', update);
+    form?.addEventListener('change', update);
+    form?.addEventListener('reset', () => setTimeout(update));
     new ResizeObserver(fit).observe(label);
     document.fonts?.ready.then(fit);
 
@@ -132,9 +132,20 @@ export const createTag = (stage, form) => {
             step = 'conta';
             const words = shortName(fullName);
             write('Feita para', words.length ? words : ['você']);
+            Object.values(sides).forEach(side => side.classList.remove('is-sewn'));
             stage.classList.add('is-member');
             stage.style.setProperty('--loose', 0);
             stitches.forEach((stitch, i) => stitch.classList.toggle('is-gold', i < Math.round(progress * stitches.length)));
+        },
+        // Cadastro por completar: cada dado costura um lado
+        sides: (fullName, done) => {
+            step = 'conta';
+            const words = shortName(fullName);
+            write('Feita para', words.length ? words : ['você']);
+            stage.classList.remove('is-member');
+            Object.values(sides).forEach((side, i) => side.classList.toggle('is-sewn', done[i]));
+            stage.style.setProperty('--loose', 1 - done.filter(Boolean).length / 4);
+            requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add('is-live')));
         }
     };
 };

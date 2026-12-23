@@ -370,6 +370,17 @@ const saveUsualSizes = (sizes) => {
     } catch { /* sem storage, nada fica marcado */ }
 };
 
+// Lembrete de cadastro incompleto. Guarda só quando lembrar de novo, nenhum dado da pessoa.
+const CADASTRO_KEY = 'drevik_cadastro';
+const cadastroNote = {
+    read() { try { return JSON.parse(localStorage.getItem(CADASTRO_KEY)); } catch { return null; } },
+    write(from) { try { localStorage.setItem(CADASTRO_KEY, JSON.stringify({ from })); } catch { /* sem storage, sem lembrete */ } },
+    mark() { if (!this.read()) this.write(0); },
+    later(time) { this.write(Date.now() + time); },
+    due() { const note = this.read(); return Boolean(note) && Date.now() >= note.from; },
+    clear() { try { localStorage.removeItem(CADASTRO_KEY); } catch { /* nada a apagar */ } }
+};
+
 const sizePickHTML = (product) => product.isSoldOut ? '' : `
     <div class="size-pick" role="group" aria-label="Tamanhos da ${product.name}">
         <p>Toque no seu tamanho para pôr na sacola</p>
@@ -1985,4 +1996,11 @@ if (ordersPage) {
     });
 
     loadOrders();
+}
+
+// =========================================
+// COMPLETE SEU CADASTRO: lembra quem entrou na conta e não terminou
+// =========================================
+if (cadastroNote.due() && !$('#account-page')) {
+    setTimeout(() => import('./js/cadastro.js?v=1').then(({ remind }) => remind()).catch(() => { /* sem o lembrete, a loja segue igual */ }), 2500);
 }

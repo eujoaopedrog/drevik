@@ -2,7 +2,8 @@
 // DREVIK — MINHA CONTA
 // Usa as funções de script.js (loadAccount, orderHTML, showToast).
 // =========================================
-import { createTag } from './etiqueta.js?v=2';
+import { createTag } from './etiqueta.js?v=3';
+import { ITEMS, missingOf, missingText, openCadastro, sewnSides } from './cadastro.js?v=1';
 
 const guest = $('#account-guest');
 const home = $('#account-home');
@@ -284,13 +285,16 @@ const renderPoints = () => {
     const { points, orders } = user;
     const missing = pointsBlock - (points % pointsBlock);
     $('#points-total').textContent = points.toLocaleString('pt-BR');
-    $('#points-block').textContent = pointsBlock;
     $('#points-text').textContent = points >= pointsBlock
         ? `Valem até ${formatPrice(Math.floor(points / pointsBlock) * blockValue)} de desconto na próxima compra. Mais ${missing} e o desconto aumenta ${formatPrice(blockValue)}.`
         : `Faltam ${missing} pontos para ${formatPrice(blockValue)} de desconto.`;
     // O valor nunca se separa do "R$" na quebra de linha
     $('#points-text').textContent = $('#points-text').textContent.replace(/R\$\s/g, 'R$\u00a0');
-    tag.member(user.name || '', (points % pointsBlock) / pointsBlock);
+    // Primeiro a etiqueta mostra o cadastro; completo, ela passa a mostrar os pontos
+    const complete = !missingOf(user).length;
+    if (complete) tag.member(user.name || '', (points % pointsBlock) / pointsBlock);
+    else tag.sides(user.name || '', sewnSides(user));
+    $('#tag-hint').textContent = complete ? `A linha dourada da etiqueta fecha a volta a cada ${pointsBlock} pontos.` : 'Cada dado do seu cadastro costura um lado da etiqueta.';
     $('#tag-since').textContent = `Desde ${new Date(user.since).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}`;
 
     const log = orders.flatMap(({ code, createdAt, points: earned, pointsUsed }) => [
@@ -369,88 +373,48 @@ $('#phases').addEventListener('click', ({ target }) => {
     if (quick) openQuickBuy(quick.dataset.quick);
 });
 
-// ----- Tamanho de sempre, por modelagem
-const FITS = [...new Set(PRODUCTS.map(({ category }) => category))];
-const renderSizes = () => {
-    $('#home-sizes').innerHTML = FITS.map(fit => {
-        const products = PRODUCTS.filter(({ category }) => category === fit);
-        const sizes = [...new Set(products.flatMap(product => product.sizes))];
-        const measure = SIZE_GUIDE[fit]?.sizes[user.sizes[fit]];
+// ----- Cadastro: o que a pessoa já preencheu e o que falta. Tudo se edita no mesmo pop-up.
+const RECORD = {
+    contato: { title: 'Contato', lines: () => [user.name, user.email, formatPhone(user.phone || '')], empty: 'Falta o celular' },
+    cpf: { title: 'CPF', lines: () => [user.cpfEnd && `Termina em ${user.cpfEnd}`], empty: 'Opcional. Serve para entrar na conta.' },
+    entrega: {
+        title: 'Entrega',
+        lines: () => user.place?.street ? [[user.place.street, user.place.number, user.place.complement].filter(Boolean).join(', '), `${user.place.district}, ${user.place.city}/${user.place.uf}`, `CEP ${formatCep(user.cep || '')}`] : [],
+        empty: 'Falta o endereço'
+    },
+    tamanho: { title: 'Tamanho', lines: () => Object.entries(user.sizes || {}).filter(([, size]) => size).map(([fit, size]) => `${fit[0].toUpperCase() + fit.slice(1)}: ${size}`), empty: 'Falta o tamanho' }
+};
+const renderRecord = () => {
+    const missing = missingOf(user);
+    $('#record-heading').textContent = missing.length ? 'Complete seu cadastro' : 'Seu cadastro';
+    $('#record-text').textContent = missing.length ? `${missingText(missing)} Leva um minuto, e a entrega já vem preenchida na próxima compra.` : 'Está completo. Mudou alguma coisa? É só editar.';
+    $('#record-go').hidden = !missing.length;
+    $('#record').innerHTML = ITEMS.map(({ id, done, optional }) => {
+        const { title: name, lines, empty } = RECORD[id];
+        const ready = done(user);
         return `
-            <div class="home-fit" role="group" aria-labelledby="fit-${fit}">
-                <h3 id="fit-${fit}">${fit[0].toUpperCase() + fit.slice(1)}<span>${products.map(({ name }) => name.replace(' Tee', '')).join(' e ')}</span></h3>
-                <div class="size-options">${sizes.map(size => `<button type="button" class="size-btn${user.sizes[fit] === size ? ' active' : ''}" data-fit="${fit}" data-fit-size="${size}" aria-pressed="${user.sizes[fit] === size}">${size}</button>`).join('')}</div>
-                <p class="form-hint" role="status">${measure ? `${measure.largura} cm de largura, ${measure.altura} cm de altura, manga de ${measure.manga} cm.` : ''}</p>
-            </div>`;
+            <article class="record-item${ready ? ' is-done' : ''}">
+                <h3>${name}</h3>
+                <p>${lines().filter(Boolean).map(escapeHTML).join('<br>')}${ready ? '' : optional ? empty : `<strong>${empty}</strong>`}</p>
+                <button type="button" class="link-btn" data-record="${id}" aria-label="${ready ? 'Editar' : 'Adicionar'}: ${name}">${ready ? 'Editar' : 'Adicionar'}</button>
+            </article>`;
     }).join('');
 };
-$('#home-sizes').addEventListener('click', async ({ target }) => {
-    const button = target.closest('[data-fit]');
-    if (!button) return;
-    const { fit, fitSize } = button.dataset;
-    const before = user.sizes;
-    const sizes = { ...before, [fit]: before[fit] === fitSize ? undefined : fitSize };
-    // Muda na hora; se o servidor recusar, volta como estava
-    const show = (value) => {
-        user.sizes = value;
-        saveUsualSizes(value);
-        renderSizes();
-        renderPhases();
-    };
-    show(sizes);
-    $(`[data-fit="${fit}"][data-fit-size="${fitSize}"]`).focus({ preventScroll: true });
-    try {
-        await send('tamanhos', sizes);
-    } catch (problem) {
-        show(before);
-        showToast(problemText(problem));
-    }
+const cadastroSaved = () => render(user);
+$('#record').addEventListener('click', ({ target }) => {
+    const button = target.closest('[data-record]');
+    if (button) openCadastro(user, { only: button.dataset.record, onSaved: cadastroSaved });
 });
+$('#record-go').addEventListener('click', () => openCadastro(user, { onSaved: cadastroSaved }));
 
-// ----- Endereço
-const addressForm = $('#address-form');
-const renderAddress = () => {
-    const { place, cep } = user;
-    const known = Boolean(place?.street);
-    $('#address-text').innerHTML = known
-        ? [[place.street, place.number, place.complement].filter(Boolean).join(', '), `${place.district}, ${place.city}/${place.uf}`, `CEP ${formatCep(cep || '')}`].map(escapeHTML).join('<br>')
-        : 'Salve o endereço uma vez e ele já vem preenchido na hora de comprar.';
-    $('#address-summary').textContent = known ? 'Editar endereço' : 'Adicionar endereço';
-    ['street', 'number', 'complement', 'district', 'city', 'uf'].forEach(key => { addressForm.elements[key].value = place?.[key] || ''; });
-    addressForm.elements.cep.value = formatCep(cep || '');
-};
-let cepAsked = 0;
-addressForm.elements.cep.addEventListener('input', async ({ target }) => {
-    target.value = formatCep(target.value);
-    const hint = $('#address-hint');
-    const id = ++cepAsked;
-    hint.textContent = '';
-    if (target.value.length !== 9) return;
-    hint.textContent = 'Buscando endereço...';
-    try {
-        const data = await (await fetch(`https://viacep.com.br/ws/${target.value.replace(/\D/g, '')}/json/`)).json();
-        if (id !== cepAsked) return;
-        hint.textContent = data.erro ? 'CEP não encontrado. Confira os números.' : '';
-        if (data.erro) return;
-        const { street, district, city, uf, number } = addressForm.elements;
-        [street.value, district.value, city.value, uf.value] = [data.logradouro || '', data.bairro || '', data.localidade || '', data.uf || ''];
-        (street.value ? number : street).focus();
-    } catch {
-        if (id === cepAsked) hint.textContent = 'Não foi possível buscar o endereço. Preencha os campos abaixo.';
+// Quem entra com o cadastro pela metade recebe o convite, a não ser que tenha deixado para depois
+const inviteCadastro = () => {
+    if (!missingOf(user).length) {
+        cadastroNote.clear();
+        return;
     }
-});
-
-// ----- Dados
-const renderData = () => {
-    const rows = [['Nome', user.name], ['E-mail', user.email], ['Celular', formatPhone(user.phone || '')], ['CPF', user.cpfEnd ? `Termina em ${user.cpfEnd}` : '']];
-    $('#home-data').innerHTML = rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value ? escapeHTML(value) : 'Não informado'}</dd></div>`).join('');
-    const profile = $('#profile-form').elements;
-    profile.name.value = user.name || '';
-    profile.phone.value = formatPhone(user.phone || '');
-    profile.cpf.value = '';
-    profile.cpf.placeholder = user.cpfEnd ? `Cadastrado, termina em ${user.cpfEnd}` : '000.000.000-00';
-    checkField(profile.phone);
-    checkField(profile.cpf);
+    cadastroNote.mark();
+    if (cadastroNote.due()) openCadastro(user, { onSaved: cadastroSaved });
 };
 
 $('#change-password').addEventListener('click', async ({ target }) => {
@@ -482,9 +446,7 @@ const render = (data) => {
     renderPoints();
     renderOrders();
     renderPhases();
-    renderSizes();
-    renderAddress();
-    renderData();
+    renderRecord();
     renderCartButton();
 };
 
@@ -500,6 +462,7 @@ const refresh = async () => {
     home.hidden = !account.user;
     if (account.user) {
         render(account.user);
+        inviteCadastro();
         return;
     }
     if (account.active) {
@@ -512,16 +475,6 @@ const refresh = async () => {
     notice.textContent = 'As contas estão fora do ar no momento. Você ainda pode acompanhar suas compras em Meus pedidos.';
 };
 
-bindForm($('#profile-form'), 'perfil', async () => {
-    await refresh();
-    $('#profile-edit').open = false;
-    showToast('Dados salvos.');
-});
-bindForm(addressForm, 'endereco', async () => {
-    await refresh();
-    $('#address-edit').open = false;
-    showToast('Endereço salvo.');
-});
 bindForm($('#claim-form'), 'pedido', async (form) => {
     form.reset();
     await refresh();
@@ -536,6 +489,7 @@ const leave = async (everywhere) => {
         localStorage.removeItem(CUSTOMER_STORAGE_KEY);
         localStorage.removeItem(ORDERS_KEY);
         saveUsualSizes({});
+        cadastroNote.clear();
         window.location.reload();
     } catch (problem) {
         showToast(problem.message);
