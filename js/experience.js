@@ -165,7 +165,7 @@ const startJourney = async () => {
                 aspect: 'height'
             }))
         ].filter(item => item.slot && item.frame);
-        const { createInkJourney } = await import('./ink-journey.js?v=19');
+        const { createInkJourney } = await import('./ink-journey.js?v=20');
         journey = await createInkJourney(canvas, { count, slots });
     } catch {
         // Sem WebGL: cada capítulo mantém a estampa como imagem
@@ -227,12 +227,23 @@ const startJourney = async () => {
         .to(uniforms.uProgress, { value: 5, ease: 'none', duration: 1 }, 0)
         .to(uniforms.uOpacity, { value: 0.45, ease: 'none', duration: 1 }, 0);
 
+    // Coberta pelo tecido, ou depois do manifesto, a poeira para de ser desenhada
+    const manifesto = document.querySelector('#manifesto');
+    let covered = false, passed = false;
+    const syncDust = () => journey.setActive(!passed && !(covered && manifesto.classList.contains('has-cloth')));
+    ScrollTrigger.create({
+        trigger: manifesto,
+        start: 'top top',
+        onEnter: () => { covered = true; syncDust(); },
+        onLeaveBack: () => { covered = false; syncDust(); }
+    });
     ScrollTrigger.create({
         trigger: '#como-comprar',
         start: 'top top',
-        onEnter: () => journey.setActive(false),
-        onLeaveBack: () => journey.setActive(true)
+        onEnter: () => { passed = true; syncDust(); },
+        onLeaveBack: () => { passed = false; syncDust(); }
     });
+    manifesto.addEventListener('cloth', syncDust);
 
     gsap.to('.hero-copy', {
         autoAlpha: 0,
@@ -242,6 +253,39 @@ const startJourney = async () => {
 
     ScrollTrigger.refresh();
     settleHash();
+};
+
+// =========================================
+// HOME: O TECIDO DO MANIFESTO
+// =========================================
+// Espaço entre o link mais baixo da cena anterior e o fim dela, sem contar as animações
+const freeSpace = () => {
+    const pin = [...document.querySelectorAll('.chapter-pin')].at(-1);
+    if (!pin) return 72;
+    const bottom = Math.max(0, ...[...pin.querySelectorAll('.scene-info a, .scene-info button')].map(link => {
+        let end = link.offsetHeight;
+        for (let node = link; node && node !== pin; node = node.offsetParent) end += node.offsetTop;
+        return end;
+    }));
+    return pin.offsetHeight - bottom;
+};
+
+const startCloth = () => {
+    const section = document.querySelector('#manifesto');
+    if (!section || window.matchMedia('(forced-colors: active)').matches) return;
+    if (navigator.connection?.saveData) return;
+    // Só baixa e prepara quando a pessoa está chegando perto
+    const near = new IntersectionObserver(async ([entry]) => {
+        if (!entry.isIntersecting) return;
+        near.disconnect();
+        try {
+            const { createCloth } = await import('./cloth.js?v=4');
+            await createCloth(section, { still: reducedMotion, velocity: () => lenis?.velocity || 0, room: freeSpace });
+        } catch {
+            // Sem WebGL 2 a frase continua em texto, sobre a poeira
+        }
+    }, { rootMargin: '150% 0px' });
+    near.observe(section);
 };
 
 // =========================================
@@ -288,6 +332,7 @@ if (gsap && ScrollTrigger) {
     lenis?.on('scroll', ScrollTrigger.update);
     startJourneyNav();
     startJourney();
+    startCloth();
     const settle = () => {
         ScrollTrigger.refresh();
         settleHash();

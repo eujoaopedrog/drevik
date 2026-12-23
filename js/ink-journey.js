@@ -163,7 +163,7 @@ export const createInkJourney = async (canvas, { count, slots = [] }) => {
     const rand = new Uint16Array(count * 4);
     for (let i = 0; i < count * 4; i += 4) {
         dust[i] = (Math.random() - 0.5) * 2 * 32767;
-        dust[i + 1] = (Math.random() - 0.5) * 1.25 * 32767;
+        dust[i + 1] = (Math.random() - 0.5) * 1.6 * 32767;
         dust[i + 2] = ((Math.random() - 0.5) * 0.75 - 0.125) * 32767;
         for (let k = 0; k < 4; k++) rand[i + k] = Math.random() * 65535;
     }

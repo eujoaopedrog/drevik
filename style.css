@@ -633,12 +633,33 @@ main,
    MANIFESTO
    ========================================= */
 .manifesto {
+    position: relative;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     gap: 3rem;
     min-height: 100svh;
     padding: clamp(5rem, 9vw, 10rem) var(--gutter) clamp(3rem, 5vw, 5rem);
+}
+
+/* O tecido (js/cloth.js) cobre a seção e sobe um pouco por cima da anterior */
+.cloth-canvas {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.manifesto.has-cloth {
+    isolation: isolate;
+}
+
+/* A frase vira estampa: o texto continua na página para leitores de tela e busca */
+.has-cloth .manifesto-title,
+.has-cloth .manifesto-text .manifesto-sign {
+    color: transparent;
+    -webkit-text-stroke-color: transparent;
 }
 
 .manifesto-title {
@@ -665,6 +686,7 @@ main,
 .manifesto-text .manifesto-sign {
     margin-top: 0.5em;
     color: var(--luz);
+    width: max-content;
     font-family: var(--font-script);
     font-size: clamp(3.4rem, 5.4vw, 6.4rem);
     line-height: 1.1;
