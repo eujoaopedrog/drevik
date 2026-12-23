@@ -273,13 +273,12 @@ const freeSpace = () => {
 const startCloth = () => {
     const section = document.querySelector('#manifesto');
     if (!section || window.matchMedia('(forced-colors: active)').matches) return;
-    if (navigator.connection?.saveData) return;
     // Só baixa e prepara quando a pessoa está chegando perto
     const near = new IntersectionObserver(async ([entry]) => {
         if (!entry.isIntersecting) return;
         near.disconnect();
         try {
-            const { createCloth } = await import('./cloth.js?v=4');
+            const { createCloth } = await import('./cloth.js?v=5');
             await createCloth(section, { still: reducedMotion, velocity: () => lenis?.velocity || 0, room: freeSpace });
         } catch {
             // Sem WebGL 2 a frase continua em texto, sobre a poeira

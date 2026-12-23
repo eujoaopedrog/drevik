@@ -33,8 +33,7 @@ float smoothed(vec2 p, ivec2 panel) {
     return sum;
 }
 vec4 relief(vec2 p, int row) {
-    vec2 slope = (vec2(smoothed(p, ivec2(0, row)), smoothed(p, ivec2(1, row))) - 0.5) * 3.6;
-    return vec4(smoothed(p, ivec2(2, row)), slope, 1.0);
+    return vec4(smoothed(p, ivec2(2, row)), smoothed(p, ivec2(0, row)), smoothed(p, ivec2(1, row)), 1.0);
 }
 void main() {
     vec2 p = gl_FragCoord.xy / uSize * 256.0;
@@ -65,6 +64,11 @@ const vec3 CLOTH_COLOR = vec3(0.066, 0.065, 0.062);
 const vec3 INK = vec3(0.925, 0.910, 0.875);
 const vec3 GOLD = vec3(0.910, 0.694, 0.290);
 
+vec4 relief(sampler2D map, vec2 at) {
+    vec4 r = texture(map, at);
+    r.yz = (r.yz - 0.5) * 3.6;
+    return r;
+}
 float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
@@ -103,14 +107,14 @@ void main() {
 
     // A frente que estica passa em diagonal, de cima para baixo
     vec2 reach = uBox / uUnit;
-    vec4 soft = texture(uDrape, q / uRange + 0.13);
-    vec4 hard = texture(uCrumple, q / uRange + 0.31);
+    vec4 soft = relief(uDrape, q / uRange + 0.13);
+    vec4 hard = relief(uCrumple, q / uRange + 0.31);
     float s = clamp((q.x * 0.34 + q.y) / (reach.x * 0.34 + reach.y), 0.0, 1.0) + soft.y * 0.05;
     float folded = 1.0 - smoothstep(0.0, 0.62, uOpen * 1.72 - s);
 
     // O caimento respira devagar, como pano pendurado
     vec2 drift = vec2(sin(uTime * 0.21), cos(uTime * 0.17)) * 0.022;
-    vec4 air = texture(uDrape, (q.yx * vec2(0.8, -0.8) + drift) / uRange + 0.57);
+    vec4 air = relief(uDrape, (q.yx * vec2(0.8, -0.8) + drift) / uRange + 0.57);
     float pinch = min(strain * 3.4, 0.6);
     float crush = mix(0.13, 0.95, folded) + pinch;
     float fall = mix(0.42, 0.30, folded);
@@ -337,7 +341,6 @@ const drawPrint = (paper, section, title, sign, hem, scale) => {
     paper.width = Math.round(width * ratio);
     paper.height = Math.round(height * ratio);
     const pen = paper.getContext('2d', { alpha: false });
-    if (!('fontStretch' in pen) || !('letterSpacing' in pen)) throw new Error('sem letra expandida');
     pen.fillStyle = '#000';
     pen.fillRect(0, 0, paper.width, paper.height);
     pen.scale(ratio, ratio);
@@ -345,9 +348,10 @@ const drawPrint = (paper, section, title, sign, hem, scale) => {
 
     const place = (element, color, stretch) => {
         const style = getComputedStyle(element);
-        pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        pen.fontStretch = stretch;
-        pen.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;
+        // A largura vai dentro da fonte: o iPhone não tem pen.fontStretch
+        pen.font = `${style.fontWeight} ${stretch} ${style.fontSize} ${style.fontFamily}`;
+        if ('fontStretch' in pen) pen.fontStretch = stretch;
+        const spacing = parseFloat(style.letterSpacing) || 0;
         pen.fillStyle = pen.strokeStyle = color;
         const words = style.textTransform === 'uppercase' ? element.textContent.toLocaleUpperCase('pt-BR') : element.textContent;
         const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = pen.measureText(words);
@@ -358,12 +362,29 @@ const drawPrint = (paper, section, title, sign, hem, scale) => {
             top += node.offsetTop;
         }
         const baseline = top + (element.offsetHeight - ascent - descent) / 2 + ascent;
-        pen.fillText(words, left, baseline);
         const stroke = parseFloat(style.webkitTextStrokeWidth);
-        if (stroke) {
+        const write = (part, x) => {
+            pen.fillText(part, x, baseline);
+            if (!stroke) return;
             pen.lineWidth = stroke;
-            pen.strokeText(words, left, baseline);
-        }
+            pen.strokeText(part, x, baseline);
+        };
+        // Se a letra sair mais estreita que a da página, estica até a mesma largura
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const drawn = pen.measureText(words).width + spacing * words.length;
+        const fit = range.getBoundingClientRect().width / drawn || 1;
+        pen.save();
+        pen.translate(left, 0);
+        if (Math.abs(fit - 1) > 0.04) pen.scale(fit, 1);
+        if (spacing) {
+            // Letra por letra, porque o espaçamento também falta em alguns celulares
+            [...words].forEach((letter, i) => {
+                const before = pen.measureText(words.slice(0, i + 1)).width - pen.measureText(letter).width;
+                write(letter, before + spacing * i);
+            });
+        } else write(words, 0);
+        pen.restore();
     };
     title.querySelectorAll('span').forEach(line => place(line, '#f00', 'semi-expanded'));
     place(sign, '#0f0', 'normal');
@@ -377,7 +398,9 @@ export const createCloth = async (section, { still = false, velocity = () => 0, 
     canvas.className = 'cloth-canvas';
     canvas.setAttribute('aria-hidden', 'true');
     const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
-    if (!gl || !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('sem WebGL 2');
+    if (!gl) throw new Error('sem WebGL 2');
+    // Nem todo celular grava em textura de alta precisão: nele o relevo usa a comum
+    const precise = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
 
     const titleStyle = getComputedStyle(title), signStyle = getComputedStyle(sign);
     const atlas = new Image();
@@ -408,7 +431,7 @@ export const createCloth = async (section, { still = false, velocity = () => 0, 
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     [crumple, drape].forEach((texture, i) => {
         gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, BAKED, BAKED);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, precise ? gl.RGBA16F : gl.RGBA8, BAKED, BAKED);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, texture, 0);
     });
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
