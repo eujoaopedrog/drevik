@@ -97,7 +97,7 @@ if (footer && !window.matchMedia('(forced-colors: active)').matches) {
         if (!entry.isIntersecting) return;
         near.disconnect();
         try {
-            const { createCloth } = await import('./cloth.js?v=7');
+            const { createCloth } = await import('./cloth.js?v=8');
             await createCloth(footer, {
                 still: reducedMotion, last: true, velocity: () => lenis?.velocity || 0, room: () => 34,
                 title: footer.querySelector('.footer-wordmark'), sign: footer.querySelector('.footer-sign'), text: footer.querySelector('.footer-columns')
@@ -105,6 +105,6 @@ if (footer && !window.matchMedia('(forced-colors: active)').matches) {
         } catch {
             // Sem WebGL 2 o rodapé continua em texto, sobre preto
         }
-    }, { rootMargin: '80% 0px' });
+    }, { rootMargin: '200% 0px' });
     near.observe(footer);
 }

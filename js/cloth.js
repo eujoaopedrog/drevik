@@ -402,6 +402,9 @@ const drawPrint = (paper, section, title, sign, hem, scale) => {
     place(sign, '#0f0', 'normal');
 };
 
+// Devolve a vez ao navegador entre uma etapa e outra, para a página não travar
+const breathe = () => new Promise(resolve => setTimeout(resolve));
+
 // O que um tecido aprendeu sobre o aparelho vale para o próximo da página
 let learned = 1;
 
@@ -435,7 +438,9 @@ export const createCloth = async (section, {
         ...parts.map(program => linked(gl, program))
     ]);
 
+    await breathe();
     const [relief, cloth] = parts.map(program => finishProgram(gl, program));
+    await breathe();
     const corners = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, corners);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -468,6 +473,7 @@ export const createCloth = async (section, {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(frame);
     gl.deleteTexture(source);
+    await breathe();
 
     const pullTexture = makeTexture(gl);
     const printTexture = makeTexture(gl);
@@ -501,6 +507,8 @@ export const createCloth = async (section, {
     };
     let open = still ? 1 : 0;
     let moving = false;
+    // Longe da tela, o primeiro desenho é só uma tirinha: a placa se prepara agora, e não quando o tecido aparece
+    let warm = false;
     const lamp = { x: 0, y: 0, force: 0, on: false };
 
     const uploadPull = () => {
@@ -571,6 +579,7 @@ export const createCloth = async (section, {
         gl.bindFramebuffer(gl.FRAMEBUFFER, quality < 1 ? smaller.frame : null);
         gl.enable(gl.SCISSOR_TEST);
         clip(top, smaller.width / width, smaller.height);
+        if (!warm && (top > window.innerHeight || top + height < 0)) gl.scissor(0, 0, 32, 32);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         if (quality === 1) return;
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, smaller.frame);
@@ -656,14 +665,18 @@ export const createCloth = async (section, {
     const release = () => { lamp.on = false; grip = null; };
 
     resize();
+    await breathe();
     const measured = title.querySelector('span');
     if (!measured) throw new Error('sem frase');
     section.prepend(canvas);
     draw(0);
+    warm = true;
     if (gl.getError() !== gl.NO_ERROR) {
         canvas.remove();
         throw new Error('desenho');
     }
+    // Escondido até chegar perto: uma folha transparente por cima da tela também custa
+    canvas.style.visibility = 'hidden';
     section.classList.add('has-cloth');
     section.dispatchEvent(new Event('cloth'));
 

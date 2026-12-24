@@ -270,21 +270,33 @@ const freeSpace = () => {
     return pin.offsetHeight - bottom;
 };
 
-const startCloth = () => {
+// O tecido fica pronto antes de alguém chegar nele: baixa e monta sozinho
+// assim que a página termina de abrir, sem disputar com ela
+const startCloth = (journey) => {
     const section = document.querySelector('#manifesto');
     if (!section || window.matchMedia('(forced-colors: active)').matches) return;
-    // Só baixa e prepara quando a pessoa está chegando perto
-    const near = new IntersectionObserver(async ([entry]) => {
-        if (!entry.isIntersecting) return;
+    let started = false;
+    const prepare = async () => {
+        if (started) return;
+        started = true;
         near.disconnect();
         try {
-            const { createCloth } = await import('./cloth.js?v=7');
+            const { createCloth } = await import('./cloth.js?v=8');
             await createCloth(section, { still: reducedMotion, velocity: () => lenis?.velocity || 0, room: freeSpace });
         } catch {
             // Sem WebGL 2 a frase continua em texto, sobre a poeira
         }
-    }, { rootMargin: '150% 0px' });
+    };
+    const near = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) prepare(); }, { rootMargin: '250% 0px' });
     near.observe(section);
+    // Quem pediu economia de dados só baixa o tecido se chegar perto
+    if (navigator.connection?.saveData) return;
+    const loaded = new Promise(resolve => {
+        if (document.readyState === 'complete') resolve();
+        else window.addEventListener('load', resolve, { once: true });
+    });
+    const whenIdle = window.requestIdleCallback || ((run) => setTimeout(run, 200));
+    Promise.all([journey, loaded]).then(() => whenIdle(prepare, { timeout: 800 }));
 };
 
 // =========================================
@@ -332,8 +344,7 @@ if (gsap && ScrollTrigger) {
     gsap.ticker.lagSmoothing(0);
     lenis?.on('scroll', ScrollTrigger.update);
     startJourneyNav();
-    startJourney();
-    startCloth();
+    startCloth(startJourney());
     const settle = () => {
         ScrollTrigger.refresh();
         settleHash();
