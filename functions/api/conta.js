@@ -3,6 +3,7 @@
 // GET  /api/conta             dados, pontos e pedidos de quem está conectado
 // POST /api/conta { action }  entrar, google, cadastrar, confirmar, senha, codigo, novaSenha, perfil, endereco, tamanhos, pedido, sair
 // =========================================
+import { SIZES as ALL_SIZES } from '../_lib/catalogo.js';
 import { DAY, EMAIL, TOO_MANY, clientAddress, digits, hasAccounts, hashFor, isPhone, json, openDb, overLimit, phoneOf, randomToken, refuse, seal, text, unseal } from '../_lib/base.js';
 import { currentCustomer, emailFor, endCookie, endSession, firebase, isCpf, saveCustomerData, saveIdentity, startSession } from '../_lib/contas.js';
 import { confirmEmail, hasEmail, passwordEmail, sendEmail } from '../_lib/email.js';
@@ -11,9 +12,9 @@ import { syncShipments } from '../_lib/envio.js';
 import { CODE_PATTERN, pointsOf, publicOrder, syncOpenOrders } from '../_lib/pedidos.js';
 import '../_lib/sacola.js';
 
-const { products, findShipping } = globalThis.DREVIK_CATALOG;
+const { findShipping } = globalThis.DREVIK_CATALOG;
 // Tamanhos que a loja vende em cada modelagem
-const SIZES = products.reduce((all, { category, sizes }) => ({ ...all, [category]: [...new Set([...(all[category] || []), ...sizes])] }), {});
+const SIZES = { oversized: ALL_SIZES, regular: ALL_SIZES };
 
 const WRONG_LOGIN = 'Não encontramos uma conta com esses dados. Confira e tente de novo.';
 

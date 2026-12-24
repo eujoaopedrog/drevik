@@ -21,11 +21,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=38">
+    <link rel="stylesheet" href="style.css?v=39">
     <!-- A foto principal começa a baixar antes de a página ser montada -->
     <script>
     (() => {
-        const slug = (new URLSearchParams(location.search).get('id') || '').match(/^([a-z-]+)-tee$/)?.[1];
+        const slug = (new URLSearchParams(location.search).get('id') || '').match(/^(phase-one|the-process|every-scar|stay-hard)-tee$/)?.[1];
         if (!slug) return;
         const link = document.createElement('link');
         link.rel = 'preload';
@@ -95,13 +95,14 @@
                 <a href="ajuda.html">Dúvidas</a>
                 <a href="trocas.html">Trocas e devoluções</a>
                 <a href="privacidade.html">Privacidade</a>
+                <a href="https://www.instagram.com/drevik.co/" data-loja="instagram" target="_blank" rel="noopener">Instagram</a>
                 <a href="mailto:contato@drevik.com">contato@drevik.com</a>
             </nav>
             <div>
                 <h2 class="label">Compra</h2>
                 <p>Pix, Visa, Master, Elo e boleto</p>
-                <p>Até 3x sem juros</p>
-                <p>Frete grátis acima de R$ 299</p>
+                <p>Até <span data-loja="parcelas">3x</span> sem juros</p>
+                <p>Frete grátis acima de <span data-loja="frete">R$ 299</span></p>
             </div>
         </div>
         <p class="footer-wordmark" data-stretch="expanded" aria-hidden="true"><span>DREVIK</span></p>
@@ -117,8 +118,9 @@
         <button type="button" class="btn btn-primary" id="buy-bar-btn">Escolher tamanho</button>
     </div>
 
-    <script src="products.js?v=26"></script>
-    <script src="script.js?v=32"></script>
+    <script src="products.js?v=27"></script>
+    <script src="/api/catalogo"></script>
+    <script src="script.js?v=33"></script>
     <script type="module" src="js/scroll.js?v=25"></script>
 </body>
 </html>

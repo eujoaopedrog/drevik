@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=38">
+    <link rel="stylesheet" href="style.css?v=39">
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" crossorigin="anonymous"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" integrity="sha384-P8VzCVnT9NBUkMrpcIZrJbA7EBjJvh/fJS6PmP+4nLIM284DtsImIv8D0fFjIkeh" crossorigin="anonymous"></script>
     <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
@@ -63,7 +63,7 @@
             <div class="hero-copy">
                 <h1 id="hero-title" class="display hero-title">O processo é<br>o único caminho.</h1>
                 <div class="hero-meta">
-                    <p>Quatro camisetas, quatro fases.<br>Role para vestir cada uma.</p>
+                    <p><span id="hero-count">Quatro camisetas, quatro fases.</span><br>Role para vestir cada uma.</p>
                     <a class="btn btn-primary" href="shop.html">Ver a coleção</a>
                 </div>
             </div>
@@ -71,7 +71,7 @@
 
         <!-- O PERCURSO: a estampa se forma no tecido e a câmera recua até quem veste -->
         <nav class="journey-nav" id="journey-nav" aria-label="Etapas do percurso"></nav>
-        <section id="colecao" aria-label="As quatro fases da coleção">
+        <section id="colecao" aria-label="As fases da coleção">
             <div id="route-stages"></div>
         </section>
 
@@ -85,14 +85,20 @@
             </div>
         </section>
 
+        <!-- PEÇAS NOVAS: as que entram pelo painel, sem a estampa de grãos do percurso -->
+        <section class="fresh" id="novas" aria-labelledby="novas-title" hidden>
+            <h2 class="display related-title" id="novas-title">Acabou de chegar</h2>
+            <div class="shop-grid" id="novas-grid"></div>
+        </section>
+
         <!-- COMO COMPRAR: a própria mensagem do pedido explica -->
         <section id="como-comprar" class="howto" aria-labelledby="howto-title">
             <div class="howto-copy">
                 <h2 id="howto-title" class="display howto-title">Comprou,<br>acompanhou.</h2>
                 <p>Escolha a peça e o tamanho, informe o endereço e pague com Pix, cartão ou boleto, com ou sem conta. Depois, veja cada etapa da entrega. Com conta, a compra ainda vira pontos.</p>
                 <ul class="howto-facts">
-                    <li>Pix, boleto ou cartão em até 3x sem juros</li>
-                    <li>Frete calculado pelo CEP, grátis acima de R$ 299</li>
+                    <li>Pix, boleto ou cartão em até <span data-loja="parcelas">3x</span> sem juros</li>
+                    <li>Frete calculado pelo CEP, grátis acima de <span data-loja="frete">R$ 299</span></li>
                     <li><a href="trocas.html">Como funcionam as trocas</a></li>
                 </ul>
             </div>
@@ -127,21 +133,23 @@
                 <a href="ajuda.html">Dúvidas</a>
                 <a href="trocas.html">Trocas e devoluções</a>
                 <a href="privacidade.html">Privacidade</a>
+                <a href="https://www.instagram.com/drevik.co/" data-loja="instagram" target="_blank" rel="noopener">Instagram</a>
                 <a href="mailto:contato@drevik.com">contato@drevik.com</a>
             </nav>
             <div>
                 <h2 class="label">Compra</h2>
                 <p>Pix, Visa, Master, Elo e boleto</p>
-                <p>Até 3x sem juros</p>
-                <p>Frete grátis acima de R$ 299</p>
+                <p>Até <span data-loja="parcelas">3x</span> sem juros</p>
+                <p>Frete grátis acima de <span data-loja="frete">R$ 299</span></p>
             </div>
         </div>
         <p class="footer-wordmark" data-stretch="expanded" aria-hidden="true"><span>DREVIK</span></p>
         <p class="footer-legal">&copy; 2026 DREVIK. Todos os direitos reservados.</p>
     </footer>
 
-    <script src="products.js?v=26"></script>
-    <script src="script.js?v=32"></script>
-    <script type="module" src="js/experience.js?v=30"></script>
+    <script src="products.js?v=27"></script>
+    <script src="/api/catalogo"></script>
+    <script src="script.js?v=33"></script>
+    <script type="module" src="js/experience.js?v=31"></script>
 </body>
 </html>

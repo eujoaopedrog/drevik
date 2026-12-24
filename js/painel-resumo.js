@@ -2,12 +2,11 @@
 // DREVIK — PAINEL: RESUMO DE VENDAS
 // Só entram pedidos pagos. Devolvidos e sem pagamento ficam de fora.
 // =========================================
-import { DAY, cityOf, dayStart, money, plural, safe } from './painel-base.js';
+import { DAY, cityOf, dayStart, money, plural, safe, sum } from './painel-base.js?v=23';
 
 export const PERIODS = { 7: '7 dias', 30: '30 dias', 90: '90 dias', 0: 'Desde o início' };
 const MAX_RANK = 8;
 
-const sum = (list, value) => list.reduce((total, item) => total + value(item), 0);
 const piecesOf = (order) => sum(order.items, item => item.quantity);
 
 // Soma os pedidos por uma chave e devolve do maior para o menor

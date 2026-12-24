@@ -1,13 +1,10 @@
 // =========================================
 // DREVIK — PEÇAS DA SACOLA
 // =========================================
-import '../../products.js';
-
-const { products } = globalThis.DREVIK_CATALOG;
 const MAX_QUANTITY = 10;
 
 // Preço, nome e estoque saem do catálogo; do navegador só vêm peça, tamanho e quantidade
-export const readItems = (list) => {
+export const readItems = (list, products) => {
     if (!Array.isArray(list) || !list.length || list.length > 40) return null;
     const lines = new Map();
     for (const item of list) {
@@ -18,7 +15,9 @@ export const readItems = (list) => {
         const key = `${product.id}|${item.size}`;
         const line = lines.get(key) || { product, size: item.size, quantity: 0 };
         line.quantity += quantity;
-        if (line.quantity > MAX_QUANTITY) return null;
+        // Tamanho com estoque contado não passa do que sobrou
+        const counted = product.stock?.[item.size];
+        if (line.quantity > MAX_QUANTITY || (counted && line.quantity > counted.quantity - counted.held)) return null;
         lines.set(key, line);
     }
     return [...lines.values()];

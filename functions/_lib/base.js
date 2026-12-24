@@ -87,13 +87,47 @@ export const SCHEMA = [
     )`,
     'CREATE TABLE IF NOT EXISTS settings (id TEXT PRIMARY KEY, data TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS quotes (id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, data TEXT NOT NULL)',
-    'CREATE TABLE IF NOT EXISTS limits (id TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)'
+    'CREATE TABLE IF NOT EXISTS limits (id TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)',
+    // Peças, estoque, cupons e avaliações não têm dados pessoais e ficam sem cifra
+    'CREATE TABLE IF NOT EXISTS products (id TEXT PRIMARY KEY, updated_at INTEGER NOT NULL, data TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS stock (product_id TEXT NOT NULL, size TEXT NOT NULL, quantity INTEGER, warned INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (product_id, size))',
+    `CREATE TABLE IF NOT EXISTS stock_moves (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, product_id TEXT NOT NULL, size TEXT NOT NULL,
+        change INTEGER NOT NULL, reason TEXT NOT NULL, code TEXT
+    )`,
+    'CREATE TABLE IF NOT EXISTS order_items (code TEXT NOT NULL, product_id TEXT NOT NULL, size TEXT NOT NULL, quantity INTEGER NOT NULL, taken INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (code, product_id, size))',
+    'CREATE INDEX IF NOT EXISTS order_items_open ON order_items (taken)',
+    'CREATE TABLE IF NOT EXISTS photos (id TEXT NOT NULL, variant TEXT NOT NULL, owner TEXT NOT NULL, created_at INTEGER NOT NULL, type TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (id, variant))',
+    `CREATE TABLE IF NOT EXISTS coupons (
+        code TEXT PRIMARY KEY, kind TEXT NOT NULL, amount INTEGER NOT NULL, min_pieces INTEGER NOT NULL DEFAULT 0, max_uses INTEGER NOT NULL DEFAULT 0,
+        once INTEGER NOT NULL DEFAULT 0, starts_at INTEGER, ends_at INTEGER, active INTEGER NOT NULL DEFAULT 1, note TEXT, created_at INTEGER NOT NULL
+    )`,
+    'CREATE TABLE IF NOT EXISTS coupon_uses (order_code TEXT PRIMARY KEY, coupon TEXT NOT NULL, cpf_hash TEXT NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS coupon_uses_by_coupon ON coupon_uses (coupon)',
+    `CREATE TABLE IF NOT EXISTS reviews (
+        id TEXT PRIMARY KEY, code TEXT NOT NULL, product_id TEXT NOT NULL, size TEXT NOT NULL, rating INTEGER NOT NULL, fit TEXT, body TEXT,
+        name TEXT, photo TEXT, reply TEXT, status TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE (code, product_id)
+    )`,
+    'CREATE INDEX IF NOT EXISTS reviews_by_product ON reviews (product_id, status, created_at)',
+    // "data" guarda o e-mail cifrado, e a linha some assim que o aviso é enviado
+    'CREATE TABLE IF NOT EXISTS waitlist (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, size TEXT NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS mails (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at INTEGER NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS mails_by_date ON mails (at)',
+    // Só contagens por dia: nenhuma visita fica ligada a uma pessoa
+    'CREATE TABLE IF NOT EXISTS traffic (day TEXT NOT NULL, event TEXT NOT NULL, item TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (day, event, item))'
 ];
+// Ao mudar o SCHEMA, troque a versão: só assim as tabelas novas são criadas
+const SCHEMA_VERSION = '2';
 
 const prepared = new WeakSet();
 export const openDb = async (env) => {
     if (!prepared.has(env.DB)) {
-        for (const statement of SCHEMA) await env.DB.prepare(statement).run();
+        // Uma leitura diz se as tabelas já existem, em vez de recriar todas a cada partida
+        const saved = await env.DB.prepare("SELECT data FROM settings WHERE id = 'schema'").first().catch(() => null);
+        if (saved?.data !== SCHEMA_VERSION) {
+            await env.DB.batch(SCHEMA.map(statement => env.DB.prepare(statement)));
+            await env.DB.prepare("INSERT INTO settings (id, data) VALUES ('schema', ?1) ON CONFLICT (id) DO UPDATE SET data = ?1").bind(SCHEMA_VERSION).run();
+        }
         prepared.add(env.DB);
     }
     return env.DB;

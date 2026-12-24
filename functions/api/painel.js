@@ -10,30 +10,16 @@
 // POST /api/painel { unlabel }                      cancela a etiqueta de um pedido
 // Só responde com a senha guardada em PAINEL_SENHA.
 // =========================================
-import { TOO_MANY, canSell, clientAddress, countHit, digits, isBlocked, json, openDb, refuse, sameSecret, unseal } from '../_lib/base.js';
+import { canSell, digits, json, openDb, refuse, unseal } from '../_lib/base.js';
+import { wakeAutomations } from '../_lib/automacoes.js';
 import { SERVICES, buyLabel, canShip, cancelLabel, hasMelhorEnvio, loadSettings, printLabels, saveSettings, syncShipments } from '../_lib/envio.js';
+import { NOT_READY, guard } from '../_lib/guarda.js';
 import { CODE_PATTERN, findOrder, removeUnpaid, syncOpenOrders } from '../_lib/pedidos.js';
 
 const STAGES = ['preparando', 'enviado', 'entregue'];
-const MAX_WRONG = 8;
 const PAGE = 200;
 // Cada exclusão faz até três consultas ao Mercado Pago, e a Cloudflare limita consultas por pedido
 const MAX_REMOVE = 5;
-
-// Errar a senha oito vezes bloqueia o endereço por 30 minutos, mesmo com a senha certa depois
-const guard = async (request, env, db) => {
-    const ip = clientAddress(request);
-    if (await isBlocked(env, db, 'painel', ip, MAX_WRONG)) return refuse(TOO_MANY, 429);
-    let password = '';
-    try {
-        password = decodeURIComponent((request.headers.get('Authorization') || '').replace(/^Bearer /, ''));
-    } catch { /* senha ilegível conta como errada */ }
-    if (await sameSecret(password, env.PAINEL_SENHA)) return null;
-    await countHit(env, db, 'painel', ip, 30);
-    return refuse('Senha incorreta.', 401);
-};
-
-const NOT_READY = 'Falta configurar o banco ou uma das chaves na Cloudflare.';
 
 export const onRequestGet = async ({ request, env }) => {
     if (!canSell(env)) return refuse(NOT_READY, 503);
@@ -69,7 +55,8 @@ export const onRequestGet = async ({ request, env }) => {
     });
 };
 
-export const onRequestPost = async ({ request, env, data: { body } }) => {
+export const onRequestPost = async (context) => {
+    const { request, env, data: { body } } = context;
     if (!canSell(env)) return refuse(NOT_READY, 503);
     const db = await openDb(env);
     const denied = await guard(request, env, db);
@@ -122,5 +109,7 @@ export const onRequestPost = async ({ request, env, data: { body } }) => {
 
     const { meta } = await db.prepare("UPDATE orders SET stage = ?, tracking = ?, eta = ?, updated_at = ? WHERE code = ? AND payment = 'pago'")
         .bind(body.stage, tracking || null, eta || null, Date.now(), code).run();
+    // O aviso de envio sai na hora, se a automação estiver ligada
+    if (meta.changes) wakeAutomations(context, db, { force: true });
     return meta.changes ? json({ ok: true }) : refuse('Só dá para mudar a etapa de um pedido pago.', 409);
 };

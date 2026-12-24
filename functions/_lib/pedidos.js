@@ -1,7 +1,8 @@
 // =========================================
 // DREVIK — PEDIDOS
 // =========================================
-import { DAY, unseal } from './base.js';
+import { DAY, hashFor, unseal } from './base.js';
+import { takeStock } from './estoque.js';
 
 export const CODE_PATTERN = /^DRV-[A-Z0-9]{6}$/;
 // Tempo para pagar: menor quando há pontos reservados no pedido
@@ -51,7 +52,11 @@ export const syncOrder = async (env, db, order) => {
             stage = CASE WHEN ?1 = 'pago' THEN COALESCE(stage, 'preparando') ELSE stage END
         WHERE code = ?4 AND (payment <> ?1 OR payment_id IS NOT ?2)`)
         .bind(payment, String(paymentId), Date.now(), order.code).run();
+    if (payment === 'pago') await takeStock(db, order.code);
 };
+
+// Chave do link de avaliação: só a loja consegue gerar
+export const reviewKey = async (env, code) => `${code}.${(await hashFor(env, 'avaliacao', code)).replace(/[^A-Za-z0-9]/g, '').slice(0, 32)}`;
 
 // O aviso do Mercado Pago pode atrasar ou falhar: quem abre a lista também confere
 // os pedidos em aberto. Devolve true se conferiu algum.
@@ -89,12 +94,13 @@ export const removeUnpaid = async (env, db, code) => {
         }
     }
     const { meta } = await db.prepare("DELETE FROM orders WHERE code = ? AND payment IN ('aguardando', 'recusado')").bind(code).run();
+    if (meta.changes) await db.batch([db.prepare('DELETE FROM order_items WHERE code = ?').bind(code), db.prepare('DELETE FROM coupon_uses WHERE order_code = ?').bind(code)]);
     return meta.changes ? null : 'O pedido mudou. Atualize a lista.';
 };
 
 // O que o cliente pode ver: sem nome, telefone ou endereço
 export const publicOrder = async (env, order) => {
-    const { items, shipping, delivery, discount } = await unseal(env, order.code, order.data);
+    const { items, shipping, delivery, discount, coupon } = await unseal(env, order.code, order.data);
     const paid = order.payment === 'pago';
     const canPay = order.payment === 'aguardando' && !order.payment_id;
     const payTime = order.points_used ? PAY_TIME_WITH_POINTS : PAY_TIME;
@@ -111,6 +117,9 @@ export const publicOrder = async (env, order) => {
         // Opção de frete escolhida, sem o custo da loja
         delivery: delivery ? { name: delivery.name, days: delivery.days } : null,
         discount: discount || 0,
+        coupon: coupon || null,
+        // Recebeu a peça: já pode avaliar
+        reviewKey: paid && order.stage === 'entregue' ? await reviewKey(env, order.code) : null,
         points: paid ? order.points_earned : 0,
         items
     };

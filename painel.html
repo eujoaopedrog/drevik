@@ -12,31 +12,69 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=38">
+    <link rel="stylesheet" href="style.css?v=39">
+    <link rel="stylesheet" href="painel.css?v=1">
 </head>
 <body data-page="panel">
     <main class="panel-page">
-        <header>
-            <h1>Painel</h1>
-            <nav class="panel-views" id="panel-views" aria-label="Áreas do painel" hidden>
-                <button type="button" class="filter-btn active" aria-pressed="true" data-view="orders">Pedidos</button>
-                <button type="button" class="filter-btn" aria-pressed="false" data-view="labels">Etiquetas</button>
-                <button type="button" class="filter-btn" aria-pressed="false" data-view="summary">Resumo</button>
-                <button type="button" class="filter-btn" aria-pressed="false" data-view="shipping">Envio</button>
-            </nav>
-            <div class="panel-links">
-                <button type="button" class="filter-btn" id="panel-refresh" hidden>Atualizar</button>
-                <button type="button" class="filter-btn" id="panel-exit" hidden>Sair</button>
-                <a href="index.html">Ver a loja</a>
-            </div>
-        </header>
-        <p id="panel-message" role="status"></p>
         <form id="panel-login">
+            <h1>Painel da DREVIK</h1>
             <label>Senha do painel
                 <input type="password" name="password" autocomplete="current-password" required>
             </label>
             <button type="submit" class="btn btn-primary">Entrar</button>
         </form>
+
+        <aside class="side" id="panel-side" hidden>
+            <div class="side-top">
+                <strong class="side-brand">DREVIK</strong>
+                <button type="button" class="side-close" id="side-close">Fechar</button>
+            </div>
+            <button type="button" class="side-search" id="open-command"><span>Buscar ou fazer</span><kbd>Ctrl K</kbd></button>
+            <nav id="panel-views" aria-label="Áreas do painel">
+                <div>
+                    <button type="button" data-view="today">Hoje</button>
+                    <button type="button" data-view="orders">Pedidos<span data-badge="orders"></span></button>
+                    <button type="button" data-view="labels">Etiquetas<span data-badge="labels"></span></button>
+                </div>
+                <div>
+                    <button type="button" data-view="products">Peças</button>
+                    <button type="button" data-view="stock">Estoque<span data-badge="stock"></span></button>
+                    <button type="button" data-view="coupons">Cupons</button>
+                    <button type="button" data-view="reviews">Avaliações<span data-badge="reviews"></span></button>
+                </div>
+                <div>
+                    <button type="button" data-view="customers">Clientes</button>
+                    <button type="button" data-view="summary">Relatórios</button>
+                    <button type="button" data-view="rules">Automações</button>
+                </div>
+                <div>
+                    <button type="button" data-view="shop">Dados da loja</button>
+                    <button type="button" data-view="shipping">Envio</button>
+                </div>
+            </nav>
+            <div class="side-foot">
+                <button type="button" id="panel-refresh">Atualizar</button>
+                <a href="index.html" target="_blank" rel="noopener">Ver a loja</a>
+                <button type="button" id="panel-exit">Sair</button>
+            </div>
+        </aside>
+
+        <div class="stage" id="panel-stage" hidden>
+        <header class="stage-top">
+            <h1 id="view-title">Hoje</h1>
+            <p id="panel-live"></p>
+            <div id="view-actions"></div>
+        </header>
+
+        <section id="panel-today-view" aria-label="Hoje" hidden></section>
+        <section id="panel-products-view" aria-label="Peças" hidden></section>
+        <section id="panel-stock-view" aria-label="Estoque" hidden></section>
+        <section id="panel-coupons-view" aria-label="Cupons" hidden></section>
+        <section id="panel-reviews-view" aria-label="Avaliações" hidden></section>
+        <section id="panel-customers-view" aria-label="Clientes" hidden></section>
+        <section id="panel-rules-view" aria-label="Automações" hidden></section>
+        <section id="panel-shop-view" aria-label="Dados da loja" hidden></section>
 
         <section id="panel-orders-view" aria-label="Pedidos" hidden>
             <form class="orders-search" id="panel-search" role="search">
@@ -72,6 +110,7 @@
                 <p id="panel-count" role="status"></p>
                 <div>
                     <button type="button" class="filter-btn" id="panel-clear">Limpar filtros</button>
+                    <button type="button" class="filter-btn" id="panel-picking">Lista de separação</button>
                     <button type="button" class="filter-btn" id="panel-export">Baixar planilha</button>
                     <button type="button" class="filter-btn" id="panel-remove-all">Excluir</button>
                 </div>
@@ -153,6 +192,23 @@
             </form>
         </section>
 
+        </div>
+
+        <nav class="dock" id="panel-dock" aria-label="Atalhos" hidden>
+            <button type="button" data-view="today">Hoje</button>
+            <button type="button" data-view="orders">Pedidos</button>
+            <button type="button" data-view="stock">Estoque</button>
+            <button type="button" id="side-open">Menu</button>
+        </nav>
+
+        <p id="panel-message" role="status"></p>
+
+        <dialog class="command" id="command" aria-label="Buscar ou fazer">
+            <input type="search" id="command-text" autocomplete="off" placeholder="Pedido, cliente, peça ou ação" aria-label="Buscar no painel" role="combobox" aria-expanded="true" aria-controls="command-list">
+            <ul id="command-list" role="listbox"></ul>
+        </dialog>
+        <dialog class="sheet" id="sheet" aria-labelledby="sheet-title"></dialog>
+
         <dialog class="panel-confirm" id="panel-confirm" aria-labelledby="confirm-title">
             <form method="dialog">
                 <h2 id="confirm-title"></h2>
@@ -164,7 +220,7 @@
             </form>
         </dialog>
     </main>
-    <script src="products.js?v=26"></script>
-    <script type="module" src="js/painel.js?v=22"></script>
+    <script src="products.js?v=27"></script>
+    <script type="module" src="js/painel.js?v=23"></script>
 </body>
 </html>

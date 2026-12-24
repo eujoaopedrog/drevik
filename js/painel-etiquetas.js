@@ -1,9 +1,8 @@
 // =========================================
 // DREVIK — PAINEL: ETIQUETAS E DADOS DE ENVIO
 // =========================================
-import { cityOf, money, plural, safe } from './painel-base.js';
+import { $, cityOf, money, plural, safe } from './painel-base.js?v=23';
 
-const $ = (selector) => document.querySelector(selector);
 const PRINT_AT_ONCE = 40;
 // Sempre por namedItem: o campo "length" se confunde com a quantidade de campos do formulário
 const SHIPPING_FIELDS = ['name', 'document', 'phone', 'email', 'cep', 'street', 'number', 'complement', 'district', 'city', 'uf', 'weight', 'height', 'width', 'length', 'prepDays'];

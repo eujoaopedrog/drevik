@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,200..600&family=Pinyon+Script&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=38">
+    <link rel="stylesheet" href="style.css?v=39">
     <!-- Ao passar o mouse ou encostar em um link, a próxima página já começa a baixar -->
     <script type="speculationrules">
     { "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }
@@ -75,14 +75,14 @@
         <section class="help-item" id="pagamento" aria-labelledby="pagamento-title">
             <h2 class="display help-topic" id="pagamento-title">Pagamento</h2>
             <div class="help-text">
-                <p>Pix, Visa, Master, Elo e boleto. Parcelamento em até 3x sem juros. O pagamento é feito em uma página segura, e a DREVIK não vê os dados do seu cartão.</p>
+                <p>Pix, Visa, Master, Elo e boleto. Parcelamento em até <span data-loja="parcelas">3x</span> sem juros. O pagamento é feito em uma página segura, e a DREVIK não vê os dados do seu cartão.</p>
             </div>
         </section>
 
         <section class="help-item" id="frete" aria-labelledby="frete-title">
             <h2 class="display help-topic" id="frete-title">Frete</h2>
             <div class="help-text">
-                <p>Digite o CEP e veja quanto fica a entrega na sua casa. Acima de R$ 299, a mais barata sai de graça.</p>
+                <p>Digite o CEP e veja quanto fica a entrega na sua casa. Acima de <span data-loja="frete">R$ 299</span>, a mais barata sai de graça.</p>
                 <p><a class="btn help-go" href="frete.html">Calcular o frete</a></p>
             </div>
         </section>
@@ -144,21 +144,23 @@
                 <a href="ajuda.html">Dúvidas</a>
                 <a href="trocas.html">Trocas e devoluções</a>
                 <a href="privacidade.html">Privacidade</a>
+                <a href="https://www.instagram.com/drevik.co/" data-loja="instagram" target="_blank" rel="noopener">Instagram</a>
                 <a href="mailto:contato@drevik.com">contato@drevik.com</a>
             </nav>
             <div>
                 <h2 class="label">Compra</h2>
                 <p>Pix, Visa, Master, Elo e boleto</p>
-                <p>Até 3x sem juros</p>
-                <p>Frete grátis acima de R$ 299</p>
+                <p>Até <span data-loja="parcelas">3x</span> sem juros</p>
+                <p>Frete grátis acima de <span data-loja="frete">R$ 299</span></p>
             </div>
         </div>
         <p class="footer-wordmark" data-stretch="expanded" aria-hidden="true"><span>DREVIK</span></p>
         <p class="footer-legal">&copy; 2026 DREVIK. Todos os direitos reservados.</p>
     </footer>
 
-    <script src="products.js?v=26"></script>
-    <script src="script.js?v=32"></script>
+    <script src="products.js?v=27"></script>
+    <script src="/api/catalogo"></script>
+    <script src="script.js?v=33"></script>
     <script type="module" src="js/scroll.js?v=25"></script>
 </body>
 </html>

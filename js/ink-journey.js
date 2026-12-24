@@ -15,6 +15,8 @@ const VERTEX = /* glsl */ `
     attribute vec4 aRand;
 
     uniform float uProgress;
+    // Qual forma aparece em cada passo: o painel pode mudar a ordem das fases ou esconder uma
+    uniform float uOrder[6];
     uniform float uTime;
     // Caixa de cada forma na tela (centro x, centro y, tamanho): 0 é o DK, 1 a 4 as estampas
     uniform vec3 uBox[5];
@@ -56,6 +58,10 @@ const VERTEX = /* glsl */ `
         return uGrain[5];
     }
 
+    int kind(int i) {
+        return int(uOrder[i > 5 ? 5 : i] + 0.5);
+    }
+
     void main() {
         int from = int(floor(uProgress));
         float local = uProgress - float(from);
@@ -63,7 +69,7 @@ const VERTEX = /* glsl */ `
         // Cada grão parte em um instante diferente: a forma se desfaz em vez de deslizar
         float start = aRand.x * 0.45;
         float t = smoothstep(start, start + 0.55, local);
-        vec3 pos = mix(shape(from), shape(from + 1), t);
+        vec3 pos = mix(shape(kind(from)), shape(kind(from + 1)), t);
 
         // Na passagem o grão vira poeira e faz um arco
         float travel = sin(t * 3.14159);
@@ -87,7 +93,7 @@ const VERTEX = /* glsl */ `
         float depth = 6.0 - pos.z;
 
         gl_Position = vec4(pos.xy * uLens, 0.0, depth);
-        gl_PointSize = uSize * mix(grain(from), grain(from + 1), t) * (0.9 + aRand.w * 0.25) * (6.0 / depth);
+        gl_PointSize = uSize * mix(grain(kind(from)), grain(kind(from + 1)), t) * (0.9 + aRand.w * 0.25) * (6.0 / depth);
 
         // Só os grãos coloridos da porta guardam cor própria; os outros usam a tinta da fase
         vColor = mix(uInk, pow(aGold.rgb, vec3(0.4545)), uGoldMix * step(0.001, length(aGold.rgb)));
@@ -184,6 +190,8 @@ export const createInkJourney = async (canvas, { count, slots = [] }) => {
         uOpacity: { value: 1 },
         uInk: { value: [1, 1, 1] }
     };
+    const order = new Float32Array(6).fill(5);
+    slots.forEach(({ shape }, step) => { order[step] = shape; });
     const boxes = new Float32Array(15).fill(0);
     const grains = new Float32Array(6).fill(1);
     const pointer = { x: 99, y: 99, toX: 99, toY: 99, energy: 0, force: 0 };
@@ -217,7 +225,7 @@ export const createInkJourney = async (canvas, { count, slots = [] }) => {
             gl.vertexAttribPointer(location, 4, type, true, 0, 0);
         });
         locations = {};
-        ['uProgress', 'uTime', 'uBox', 'uSize', 'uGrain', 'uGoldMix', 'uOpacity', 'uInk', 'uPointer', 'uPointerForce', 'uTilt', 'uLens']
+        ['uProgress', 'uOrder', 'uTime', 'uBox', 'uSize', 'uGrain', 'uGoldMix', 'uOpacity', 'uInk', 'uPointer', 'uPointerForce', 'uTilt', 'uLens']
             .forEach(name => { locations[name] = gl.getUniformLocation(program, name); });
         gl.enable(gl.BLEND);
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -244,7 +252,7 @@ export const createInkJourney = async (canvas, { count, slots = [] }) => {
         const few = count <= 90000;
         const density = Math.sqrt(count / (few ? 90000 : 260000));
         // Cada caixa é medida em relação à seção que a contém, que ocupa a tela quando a forma aparece
-        slots.forEach(({ slot, frame, aspect: side }, i) => {
+        slots.forEach(({ slot, frame, aspect: side, shape: i }) => {
             const r = slot.getBoundingClientRect();
             const f = frame.getBoundingClientRect();
             if (!r.width || !r.height) return;
@@ -345,6 +353,7 @@ export const createInkJourney = async (canvas, { count, slots = [] }) => {
 
             gl.uniform1f(locations.uProgress, progress);
             gl.uniform1f(locations.uTime, seconds);
+            gl.uniform1fv(locations.uOrder, order);
             gl.uniform3fv(locations.uBox, boxes);
             gl.uniform1f(locations.uSize, size);
             gl.uniform1fv(locations.uGrain, grains);

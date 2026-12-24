@@ -158,14 +158,15 @@ const startJourney = async () => {
     try {
         // O DK se encaixa na caixa da entrada; cada estampa, na caixa do seu capítulo
         const slots = [
-            { slot: document.querySelector('#hero-slot'), frame: document.querySelector('.hero'), aspect: 'width' },
+            { slot: document.querySelector('#hero-slot'), frame: document.querySelector('.hero'), aspect: 'width', shape: 0 },
             ...chapters.map(chapter => ({
                 slot: chapter.querySelector('.art-slot'),
                 frame: chapter.querySelector('.chapter-pin'),
-                aspect: 'height'
+                aspect: 'height',
+                shape: Number(chapter.dataset.shape)
             }))
         ].filter(item => item.slot && item.frame);
-        const { createInkJourney } = await import('./ink-journey.js?v=20');
+        const { createInkJourney } = await import('./ink-journey.js?v=21');
         journey = await createInkJourney(canvas, { count, slots });
     } catch {
         // Sem WebGL: cada capítulo mantém a estampa como imagem
@@ -215,7 +216,7 @@ const startJourney = async () => {
         // Os grãos saem da estampa anterior e formam a próxima
         gsap.timeline({ scrollTrigger: { trigger: chapter, start: 'top 95%', end: 'top 4%', scrub: 0.5 } })
             .to(uniforms.uProgress, { value: index + 1, ease: 'none', duration: 1 }, 0)
-            .to(uniforms.uGoldMix, { value: index === 0 ? 1 : 0, ease: 'none', duration: 0.5 }, 0.3);
+            .to(uniforms.uGoldMix, { value: chapter.dataset.shape === '1' ? 1 : 0, ease: 'none', duration: 0.5 }, 0.3);
 
         startCamera(chapter, index, journey);
     });
@@ -224,7 +225,7 @@ const startJourney = async () => {
     gsap.timeline({ scrollTrigger: { trigger: '#manifesto', start: 'top 95%', end: 'top 10%', scrub: 0.5,
         onEnter: () => setTone(0),
         onLeaveBack: () => setTone(chapters.at(-1).dataset.tone === 'light' ? 1 : 0) } })
-        .to(uniforms.uProgress, { value: 5, ease: 'none', duration: 1 }, 0)
+        .to(uniforms.uProgress, { value: chapters.length + 1, ease: 'none', duration: 1 }, 0)
         .to(uniforms.uOpacity, { value: 0.45, ease: 'none', duration: 1 }, 0);
 
     // Coberta pelo tecido, ou depois do manifesto, a poeira para de ser desenhada

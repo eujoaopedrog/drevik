@@ -20,7 +20,7 @@ export const firstName = (name) => {
 };
 
 // Programas de e-mail só entendem tabelas e estilo dentro de cada elemento
-export const emailHtml = ({ preview, title, lead, button, link, note }) => {
+export const emailHtml = ({ preview, title, lead, rows, button, link, note }) => {
     const font = 'font-family:Archivo,\'Helvetica Neue\',Helvetica,Arial,sans-serif;';
     const href = escapeHtml(link);
     return `<!DOCTYPE html>
@@ -41,7 +41,7 @@ export const emailHtml = ({ preview, title, lead, button, link, note }) => {
 <tr><td style="padding:0 0 18px;${font}font-size:38px;line-height:38px;font-weight:700;letter-spacing:-1.5px;text-transform:uppercase;color:#ece8df;">${escapeHtml(title)}</td></tr>
 <tr><td style="padding:0 0 28px;${font}font-size:17px;line-height:27px;color:#ece8df;">${escapeHtml(lead)}</td></tr>
 <tr><td style="padding:0 0 28px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#e8b14a" style="background-color:#e8b14a;"><a href="${href}" style="display:block;padding:18px 24px;${font}font-size:17px;line-height:22px;font-weight:700;color:#0b0b0a;text-decoration:none;">${escapeHtml(button)}</a></td></tr></table></td></tr>
-<tr><td style="padding:0 0 28px;"><a href="${SITE}/shop.html"><img src="${SITE}/img/email/the-process.jpg" width="560" alt="Camiseta The Process, da DREVIK" style="display:block;width:100%;max-width:560px;height:auto;border:0;"></a></td></tr>
+${rows ? `<tr><td style="padding:0 0 28px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows.map(([name, value]) => `<tr><td style="padding:10px 12px 10px 0;border-top:1px dashed #6b5527;${font}font-size:15px;line-height:22px;color:#ece8df;">${escapeHtml(name)}</td><td align="right" style="padding:10px 0;border-top:1px dashed #6b5527;${font}font-size:15px;line-height:22px;color:#ece8df;white-space:nowrap;">${escapeHtml(value)}</td></tr>`).join('')}</table></td></tr>` : `<tr><td style="padding:0 0 28px;"><a href="${SITE}/shop.html"><img src="${SITE}/img/email/the-process.jpg" width="560" alt="Camiseta The Process, da DREVIK" style="display:block;width:100%;max-width:560px;height:auto;border:0;"></a></td></tr>`}
 <tr><td style="padding:0 0 20px;${font}font-size:15px;line-height:24px;color:#bdb9b1;">${escapeHtml(note)}</td></tr>
 <tr><td style="padding:0 0 24px;${font}font-size:13px;line-height:20px;color:#bdb9b1;word-break:break-all;">O botão não abriu? Copie este endereço no navegador:<br><a href="${href}" style="color:#e8b14a;">${href}</a></td></tr>
 <tr><td style="padding:20px 0 0;border-top:1px solid #35342f;${font}font-size:13px;line-height:20px;color:#bdb9b1;">DREVIK, <a href="${SITE}/" style="color:#bdb9b1;">drevik.com.br</a></td></tr>
@@ -51,6 +51,13 @@ export const emailHtml = ({ preview, title, lead, button, link, note }) => {
 </body>
 </html>`;
 };
+
+// Avisos de pedido, estoque e avaliação: o mesmo conteúdo em HTML e em texto
+export const emailMessage = ({ subject, ...content }) => ({
+    subject,
+    html: emailHtml({ preview: content.lead, ...content }),
+    text: [content.title, content.lead, ...(content.rows ? [content.rows.map(row => row.join(': ')).join('\n')] : []), content.link, content.note, 'DREVIK, drevik.com.br'].join('\n\n')
+});
 
 export const confirmEmail = ({ name, link }) => {
     const first = firstName(name);

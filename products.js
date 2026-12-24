@@ -12,8 +12,9 @@ const STORE = {
 };
 
 // Desconto que um saldo de pontos dá em um valor de peças
-const findDiscount = (points, subtotal) => {
-    const { pointsBlock, blockValue, maxShare } = STORE.loyalty;
+const findDiscount = (points, subtotal, rules = STORE.loyalty) => {
+    const { pointsBlock, blockValue, maxShare } = rules;
+    if (!blockValue) return { points: 0, value: 0 };
     const blocks = Math.max(0, Math.min(Math.floor(points / pointsBlock), Math.floor(subtotal * maxShare / blockValue)));
     return { points: blocks * pointsBlock, value: blocks * blockValue };
 };
@@ -31,11 +32,11 @@ const SHIPPING_ZONES = [
     { name: 'Norte', price: 60, ceps: [[66000, 69999], [76800, 77999], [78900, 78999]] }
 ];
 
-const findShipping = (cep) => {
+const findShipping = (cep, zones = SHIPPING_ZONES) => {
     const digits = String(cep ?? '').replace(/\D/g, '');
     if (digits.length !== 8) return null;
     const area = Number(digits.slice(0, 5));
-    return SHIPPING_ZONES.find(({ ceps }) => ceps.some(([from, to]) => area >= from && area <= to)) || null;
+    return zones.find(({ ceps }) => ceps.some(([from, to]) => area >= from && area <= to)) || null;
 };
 
 // Medidas em centímetros, por modelagem. Cada peça só mostra os tamanhos que vende.
@@ -211,4 +212,12 @@ const PRODUCTS = [
 ];
 
 // A cobrança no servidor lê os preços daqui
-globalThis.DREVIK_CATALOG = { products: PRODUCTS, store: STORE, findShipping, findDiscount };
+globalThis.DREVIK_CATALOG = { products: PRODUCTS, store: STORE, zones: SHIPPING_ZONES, findShipping, findDiscount };
+
+// O que foi mudado no painel chega por /api/catalogo, logo depois deste arquivo, e entra aqui
+globalThis.DREVIK_APPLY = ({ products, store, zones, shop }) => {
+    PRODUCTS.splice(0, PRODUCTS.length, ...products);
+    Object.assign(STORE, store);
+    SHIPPING_ZONES.forEach(zone => { zone.price = zones[zone.name] ?? zone.price; });
+    globalThis.DREVIK_SHOP = shop;
+};

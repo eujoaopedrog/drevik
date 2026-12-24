@@ -4,12 +4,13 @@
 // POST /api/pagamento  guarda o pedido, cria a cobrança no Mercado Pago e devolve o endereço dela
 // =========================================
 import { DAY, EMAIL, TOO_MANY, canSell, clientAddress, digits, hashFor, isPhone, json, openDb, overLimit, phoneOf, refuse, seal, text } from '../_lib/base.js';
+import { loadCatalog } from '../_lib/catalogo.js';
 import { currentCustomer, isCpf, saveCustomerData } from '../_lib/contas.js';
+import { overused, useCoupon } from '../_lib/cupons.js';
 import { quoteShipping } from '../_lib/envio.js';
+import { itemStatements, oversold } from '../_lib/estoque.js';
 import { PAY_TIME, PAY_TIME_WITH_POINTS, POINTS_BALANCE, pointsOf, reservedSince } from '../_lib/pedidos.js';
 import { piecesTotal, readItems } from '../_lib/sacola.js';
-
-const { store, findShipping, findDiscount } = globalThis.DREVIK_CATALOG;
 
 const createCode = () => {
     // Sem 0, 1, I e O: o código é ditado e digitado por pessoas
@@ -24,9 +25,6 @@ export const onRequestGet = ({ env }) => json({ active: canSell(env) });
 
 export const onRequestPost = async ({ request, env, data: { body } }) => {
     if (!canSell(env)) return refuse('O pagamento está fora do ar no momento.', 503);
-
-    const lines = readItems(body.items);
-    if (!lines) return refuse('Uma peça da sacola mudou ou esgotou. Confira a sacola e tente de novo.', 409);
 
     const customer = {
         name: text(body.customer?.name, 80),
@@ -54,21 +52,29 @@ export const onRequestPost = async ({ request, env, data: { body } }) => {
         return refuse('Confira o endereço: rua, número, bairro, cidade e estado.');
     }
     if (!EMAIL.test(customer.email)) return refuse('Confira o e-mail.');
-    if (!findShipping(customer.cep)) return refuse('Confira o CEP: não encontramos essa região.');
 
     const db = await openDb(env);
     if (await overLimit(env, db, 'pagamento', clientAddress(request), 20, 60)) return refuse(TOO_MANY, 429);
+    const catalog = await loadCatalog(env, db);
+    const { store, findShipping, findDiscount } = catalog;
+    if (!findShipping(customer.cep)) return refuse('Confira o CEP: não encontramos essa região.');
+    const lines = readItems(body.items, catalog.products);
+    if (!lines) return refuse('Uma peça da sacola mudou ou esgotou. Confira a sacola e tente de novo.', 409);
 
     const account = await currentCustomer(env, db, request);
     const pieces = piecesTotal(lines);
     // O frete é calculado de novo aqui: do navegador só vem qual opção a pessoa escolheu
-    const delivery = (await quoteShipping(env, db, customer.cep, lines)).find(option => option.id === String(body.delivery ?? ''));
+    const delivery = (await quoteShipping(env, db, customer.cep, lines, catalog)).find(option => option.id === String(body.delivery ?? ''));
     if (!delivery) return refuse('O frete mudou. Escolha a entrega de novo.', 409);
-    const shipping = delivery.price;
+    const cpfHash = await hashFor(env, 'cpf', customer.cpf);
+    const coupon = body.coupon ? await useCoupon(db, body.coupon, pieces, cpfHash) : null;
+    if (coupon?.reason) return refuse(coupon.reason, 409);
+    const couponCents = coupon?.value || 0;
+    const shipping = coupon?.kind === 'frete' ? 0 : delivery.price;
     const discount = body.usePoints === true && account
-        ? findDiscount(await pointsOf(db, account.id), pieces / 100)
+        ? findDiscount(await pointsOf(db, account.id), (pieces - couponCents) / 100)
         : { points: 0, value: 0 };
-    const charged = pieces - discount.value * 100;
+    const charged = pieces - couponCents - Math.round(discount.value * 100);
     const total = charged + Math.round(shipping * 100);
     // O cliente viu um total na tela: se o valor mudou desde então, ele precisa saber antes de pagar
     if (Number.isFinite(body.total) && Math.round(body.total * 100) !== total) {
@@ -92,18 +98,34 @@ export const onRequestPost = async ({ request, env, data: { body } }) => {
                 shipping,
                 delivery,
                 discount: discount.value,
+                ...(coupon ? { coupon: { code: coupon.code, value: couponCents / 100 } } : {}),
                 items: lines.map(({ product, size, quantity }) => ({ id: product.id, name: product.name, size, quantity, price: product.price }))
             })
         ).run();
     if (!meta.changes) return refuse('Seus pontos mudaram. Atualize a página e tente de novo.', 409);
+    const undo = () => db.batch(['orders', 'order_items'].map(table => db.prepare(`DELETE FROM ${table} WHERE code = ?`).bind(code))
+        .concat(db.prepare('DELETE FROM coupon_uses WHERE order_code = ?').bind(code)));
+    await db.batch([
+        ...itemStatements(db, code, lines),
+        ...(coupon ? [db.prepare('INSERT INTO coupon_uses (order_code, coupon, cpf_hash) VALUES (?, ?, ?)').bind(code, coupon.code, cpfHash)] : [])
+    ]);
+    // Conferidos depois de gravar: entre dois pedidos no mesmo instante, só passa o que cabe
+    if (await oversold(db, code)) {
+        await undo();
+        return refuse('Uma peça da sacola acabou de esgotar. Confira a sacola.', 409);
+    }
+    if (coupon && await overused(db, coupon.code, cpfHash)) {
+        await undo();
+        return refuse('Este cupom já foi todo usado.', 409);
+    }
 
     const { origin } = new URL(request.url);
     const count = lines.reduce((sum, line) => sum + line.quantity, 0);
     const shippingCents = Math.round(shipping * 100);
     // O Mercado Pago não aceita item negativo: com desconto, as peças vão somadas em uma linha
-    const items = discount.value ? [{
+    const items = discount.value || couponCents ? [{
         external_code: code,
-        title: `Pedido ${code}: ${count} ${count === 1 ? 'peça' : 'peças'}, com desconto de pontos`,
+        title: `Pedido ${code}: ${count} ${count === 1 ? 'peça' : 'peças'}, com desconto`,
         category_id: 'fashion',
         quantity: 1,
         unit_price: money(charged)
@@ -173,7 +195,7 @@ export const onRequestPost = async ({ request, env, data: { body } }) => {
     }
 
     if (!url) {
-        await db.prepare('DELETE FROM orders WHERE code = ?').bind(code).run();
+        await undo();
         return refuse('Não foi possível abrir o pagamento. Tente de novo em alguns minutos.', 502);
     }
     await db.prepare('UPDATE orders SET pay_url = ?, mp_id = ? WHERE code = ?').bind(url, mpId, code).run();

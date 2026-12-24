@@ -16,7 +16,49 @@ const whatsappUrl = (text) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURI
 // Texto que veio de fora do catálogo nunca entra na página como HTML
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const findProduct = (id) => PRODUCTS.find(p => p.id === id);
-const colors0IsDark = (product) => product.colors[0].name === 'Preto';
+// Claro ou escuro vem da cor cadastrada, e não do nome dela
+const colors0IsDark = (product) => {
+    const [r, g, b] = product.colors[0].hex.match(/\w\w/g).map(part => parseInt(part, 16));
+    return r * 0.3 + g * 0.59 + b * 0.11 < 110;
+};
+
+// =========================================
+// DADOS DA LOJA: o que o painel mudou entra nos textos da página
+// =========================================
+const SHOP = window.DREVIK_SHOP || {};
+const wholePrice = (value) => `R$ ${value % 1 ? value.toFixed(2).replace('.', ',') : value}`;
+$$('[data-loja="frete"]').forEach(spot => { spot.textContent = wholePrice(FREE_SHIPPING_MIN); });
+$$('[data-loja="parcelas"]').forEach(spot => { spot.textContent = `${MAX_INSTALLMENTS}x`; });
+$$('[data-loja="instagram"]').forEach(link => {
+    if (SHOP.instagram) link.href = SHOP.instagram;
+    else if (window.DREVIK_SHOP) link.remove();
+});
+const seller = [SHOP.company, SHOP.document && `${SHOP.document.replace(/\D/g, '').length === 14 ? 'CNPJ' : 'CPF'} ${SHOP.document}`, SHOP.address].filter(Boolean).join(', ');
+if (seller) $$('.footer-legal').forEach(line => {
+    const text = document.createElement('p');
+    text.className = 'footer-legal footer-seller';
+    text.textContent = seller;
+    line.before(text);
+});
+if (SHOP.notice && $('#header')) {
+    const bar = document.createElement(SHOP.noticeLink ? 'a' : 'p');
+    bar.className = 'shop-notice';
+    bar.textContent = SHOP.notice;
+    if (SHOP.noticeLink) bar.href = SHOP.noticeLink;
+    $('#header').prepend(bar);
+    document.documentElement.classList.add('has-notice');
+}
+
+// Contagem anônima: uma por aba, sem cookie e sem dizer quem é. O dono, com o painel aberto, não conta.
+const countVisit = (event, item) => {
+    try {
+        const key = `drevik_v_${event}_${item || ''}`;
+        if (sessionStorage.getItem(key) || sessionStorage.getItem('drevik_painel')) return;
+        sessionStorage.setItem(key, '1');
+        fetch('/api/visita', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event, ...(item ? { item } : {}) }) }).catch(() => { });
+    } catch { /* sem storage, a visita não é contada */ }
+};
+countVisit('visita');
 
 const HEART_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>';
 
@@ -153,6 +195,11 @@ document.body.insertAdjacentHTML('beforeend', `
             </div>
             <div class="cart-footer">
                 <dl class="cart-summary">
+                    <div class="pay-coupon">
+                        <dt><label for="pay-coupon">Cupom</label></dt>
+                        <dd><input class="cep-input" id="pay-coupon" maxlength="24" autocomplete="off" autocapitalize="characters" placeholder="Se tiver"><button type="button" id="coupon-apply">Aplicar</button></dd>
+                    </div>
+                    <p class="coupon-result" id="coupon-result" role="status"></p>
                     <div id="pay-points-row" hidden>
                         <dt><label class="pay-points"><input type="checkbox" id="pay-points"> <span id="pay-points-label"></span></label></dt>
                         <dd id="pay-points-value"></dd>
@@ -538,6 +585,20 @@ const loadAccount = async (again = false) => {
     return account;
 };
 
+// Cupom aplicado: { code, kind, amount, value }. O servidor faz a mesma conta ao cobrar.
+const COUPON_KEY = 'drevik_cupom';
+let coupon = null;
+const couponOff = (subtotal) => {
+    const cents = Math.round(subtotal * 100);
+    if (coupon?.kind === 'percent') return Math.floor(cents * coupon.amount / 100) / 100;
+    return coupon?.kind === 'value' ? Math.min(coupon.amount * 100, Math.floor(cents * 0.9)) / 100 : 0;
+};
+// Link de divulgação: shop.html?cupom=FASE10 já deixa o código pronto
+try {
+    const shared = new URLSearchParams(window.location.search).get('cupom');
+    if (/^[a-z0-9]{3,24}$/i.test(shared || '')) sessionStorage.setItem(COUPON_KEY, shared.toUpperCase());
+} catch { /* sem storage, o cupom é digitado */ }
+
 const summarizeCart = (lines) => {
     const available = lines.filter(isLineAvailable);
     const subtotal = getCartTotal(available);
@@ -545,10 +606,12 @@ const summarizeCart = (lines) => {
         sum + (product.oldPrice ? (product.oldPrice - product.price) * quantity : 0), 0);
     const pieces = available.reduce((sum, line) => sum + line.quantity, 0);
     // null: falta o CEP, ou o frete ainda está sendo calculado
-    const shipping = chosenOption()?.price ?? null;
-    const points = findDiscount(account?.user?.points || 0, subtotal);
+    const option = chosenOption();
+    const shipping = option && coupon?.kind === 'frete' ? 0 : option?.price ?? null;
+    const couponValue = couponOff(subtotal);
+    const points = findDiscount(account?.user?.points || 0, subtotal - couponValue);
     const discount = $('#pay-points').checked ? points.value : 0;
-    return { available, subtotal, saving, pieces, shipping, points, discount, total: subtotal - discount + (shipping ?? 0) };
+    return { available, subtotal, saving, pieces, shipping, points, discount, total: subtotal - couponValue - discount + (shipping ?? 0) };
 };
 
 // CEP de entrega: define o frete e adianta o endereço do pagamento
@@ -905,7 +968,10 @@ if (cartItemsEl) {
         if (!cart[idx]) return;
 
         if (button.dataset.action === 'plus') {
-            cart[idx].quantity = Math.min(MAX_QUANTITY, cart[idx].quantity + 1);
+            // Perto do fim do estoque, a sacola não passa do que existe
+            const left = findProduct(cart[idx].id)?.left?.[cart[idx].size] ?? MAX_QUANTITY;
+            if (cart[idx].quantity >= left) showToast(left === 1 ? 'Só resta uma neste tamanho' : `Só restam ${left} neste tamanho`);
+            cart[idx].quantity = Math.max(1, Math.min(MAX_QUANTITY, left, cart[idx].quantity + 1));
         } else if (button.dataset.action === 'minus') {
             cart[idx].quantity = Math.max(1, cart[idx].quantity - 1);
         } else if (button.dataset.action === 'remove') {
@@ -1061,6 +1127,10 @@ const openPay = () => {
     } catch { /* sem dados salvos, começa em branco */ }
     payFields.cep.value = cepInput.value;
     fillPlace();
+    // A sacola pode ter mudado desde a última vez: o cupom é conferido de novo
+    try { $('#pay-coupon').value ||= sessionStorage.getItem(COUPON_KEY) || ''; } catch { /* sem storage */ }
+    if ($('#pay-coupon').value) applyCoupon();
+    countVisit('pagamento');
     // CEP guardado por uma versão antiga da loja: busca o endereço de novo
     if (cepInput.value.length === 9 && !delivery?.place) lookupCep(cepInput.value.replace(/\D/g, ''));
     // Quem tem conta não digita tudo de novo
@@ -1085,6 +1155,7 @@ $('#cart-pay').addEventListener('click', openPay);
 $('#pay-back').addEventListener('click', openCart);
 
 payForm.addEventListener('input', (e) => {
+    if (e.target.id === 'pay-coupon') return;
     if (e.target.id === 'pay-points') {
         renderTotals();
         return;
@@ -1097,6 +1168,41 @@ payForm.addEventListener('input', (e) => {
     e.target.value = formatCep(e.target.value);
     cepInput.value = e.target.value;
     cepInput.dispatchEvent(new Event('input'));
+});
+
+const applyCoupon = async () => {
+    const input = $('#pay-coupon');
+    const code = input.value.trim().toUpperCase();
+    const result = $('#coupon-result');
+    coupon = null;
+    result.textContent = '';
+    try { if (code) sessionStorage.setItem(COUPON_KEY, code); else sessionStorage.removeItem(COUPON_KEY); } catch { /* sem storage */ }
+    if (code) {
+        $('#coupon-apply').disabled = true;
+        try {
+            const response = await fetch('/api/cupom', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code, items: getCartLines().filter(isLineAvailable).map(({ id, size, quantity }) => ({ id, size, quantity })) })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error);
+            coupon = data;
+            result.textContent = data.kind === 'frete' ? 'Frete grátis aplicado.' : `Desconto de ${formatPrice(data.value)} aplicado.`;
+        } catch (error) {
+            result.textContent = (error instanceof TypeError ? '' : error.message) || 'Não deu para conferir o cupom. Tente de novo.';
+        }
+        $('#coupon-apply').disabled = false;
+    }
+    result.classList.toggle('is-error', Boolean(code) && !coupon);
+    renderTotals();
+};
+$('#coupon-apply').addEventListener('click', applyCoupon);
+$('#pay-coupon').addEventListener('keydown', (event) => {
+    // Enter confere o cupom, em vez de enviar o pedido
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    applyCoupon();
 });
 
 const setPaying = (busy) => {
@@ -1139,6 +1245,7 @@ payForm.addEventListener('submit', async (e) => {
                 delivery: chosenOption().id,
                 note: noteInput.value.trim(),
                 usePoints: discount > 0,
+                ...(coupon ? { coupon: coupon.code } : {}),
                 total
             })
         });
@@ -1147,6 +1254,10 @@ payForm.addEventListener('submit', async (e) => {
             // Preço ou frete mudou: calcula de novo antes da próxima tentativa
             if (response.status === 409) {
                 quote = NO_QUOTE;
+                if (/cupom/i.test(data.error || '')) {
+                    coupon = null;
+                    $('#coupon-result').textContent = '';
+                }
                 renderTotals();
             }
             throw new Error(data.error);
@@ -1170,6 +1281,7 @@ payForm.addEventListener('submit', async (e) => {
 window.addEventListener('pageshow', () => setPaying(false));
 
 const addToCart = (product, color, size, quantity = 1) => {
+    countVisit('sacola');
     const cart = getCart();
     const existing = cart.find(item => item.id === product.id && item.color === color && item.size === size);
 
@@ -1218,7 +1330,7 @@ const trackingHTML = (tracking) => /^[A-Z]{2}\d{9}[A-Z]{2}$/.test(tracking)
 
 const longDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
-const orderHTML = ({ code, createdAt, payment, stage, tracking, eta, payUrl, items, shipping, delivery: way, discount, points, total }) => {
+const orderHTML = ({ code, createdAt, payment, stage, tracking, eta, payUrl, items, shipping, delivery: way, discount, coupon: used, reviewKey, points, total }) => {
     const current = payment === 'pago' ? ORDER_STAGES[stage] ?? 1 : -1;
     return `
         <article class="order-card">
@@ -1234,12 +1346,14 @@ const orderHTML = ({ code, createdAt, payment, stage, tracking, eta, payUrl, ite
             ${eta ? `<p class="order-eta">Previsão de chegada: <strong>${longDate(eta)}</strong></p>` : ''}
             <ul class="order-items">
                 ${items.map(item => `<li><span>${Number(item.quantity)}x ${escapeHTML(item.name)}, tamanho ${escapeHTML(item.size)}</span><span>${formatPrice(item.price * item.quantity)}</span></li>`).join('')}
+                ${used?.value ? `<li><span>Cupom ${escapeHTML(used.code)}</span><span>− ${formatPrice(used.value)}</span></li>` : ''}
                 ${discount ? `<li><span>Desconto dos pontos</span><span>− ${formatPrice(discount)}</span></li>` : ''}
                 <li><span>Frete${way ? `, ${escapeHTML(way.name)}` : ''}</span><span>${shipping ? formatPrice(shipping) : 'Grátis'}</span></li>
                 <li class="order-total"><span>Total</span><span>${formatPrice(total)}</span></li>
             </ul>
             ${points ? `<p>Este pedido rendeu ${points} pontos para quem tem conta.</p>` : ''}
             ${tracking ? trackingHTML(tracking) : ''}
+            ${reviewKey ? `<a class="btn" href="avaliar.html#${escapeHTML(reviewKey)}">Avaliar a compra</a>` : ''}
             ${/^https:/.test(payUrl) ? `<a class="btn btn-primary" href="${escapeHTML(payUrl)}">Pagar agora</a>` : ''}
         </article>
     `;
@@ -1439,13 +1553,24 @@ $('#menu-saved').addEventListener('click', openSaved);
 // =========================================
 // O PERCURSO (index.html)
 // =========================================
+// Fases com estampa desenhada em grãos: o número é a forma dela em ink-journey.js. A cena só
+// encaixa na foto original; peça nova, ou com a foto trocada, aparece em "Acabou de chegar".
+const INK_SHAPES = { 'phase-one': [1, 'costas'], 'the-process': [2, 'costas'], 'every-scar': [3, 'costas'], 'stay-hard': [4, 'frente'] };
+const COUNT = ['', 'Uma', 'Duas', 'Três', 'Quatro'];
+const CHAPTERS = PRODUCTS.filter(({ slug, home, printSide, images }) => home !== false && INK_SHAPES[slug]?.[1] === printSide
+    && images[printSide].src === `img/colecao/${slug}-${printSide}-modelo.webp`);
 const routeStages = $('#route-stages');
 if (routeStages) {
-    routeStages.innerHTML = PRODUCTS.map((product, i) => {
+    $('#hero-count').textContent = CHAPTERS.length > 1
+        ? `${COUNT[CHAPTERS.length]} camisetas, ${COUNT[CHAPTERS.length].toLowerCase()} fases.` : 'Uma camiseta, um processo.';
+    const fresh = PRODUCTS.filter(product => product.home !== false && !CHAPTERS.includes(product));
+    $('#novas').hidden = !fresh.length;
+    $('#novas-grid').innerHTML = fresh.slice(0, 6).map(product => productCardHTML(product)).join('');
+    routeStages.innerHTML = CHAPTERS.map((product, i) => {
         const photo = product.images[product.printSide];
         const { cx, cy } = product.print;
         return `
-            <article class="chapter" id="etapa-${i + 1}" data-tone="${product.colors[0].name === 'Preto' ? 'dark' : 'light'}" aria-labelledby="etapa-${i + 1}-titulo">
+            <article class="chapter" id="etapa-${i + 1}" data-shape="${INK_SHAPES[product.slug][0]}" data-tone="${colors0IsDark(product) ? 'dark' : 'light'}" aria-labelledby="etapa-${i + 1}-titulo">
                 <div class="chapter-pin">
                     <div class="chapter-stage" aria-hidden="true"><div class="art-slot"></div></div>
                     <div class="scene" style="background: ${product.studio.backdrop}">
@@ -1470,13 +1595,13 @@ if (routeStages) {
     }).join('');
 }
 
-window.DREVIK_PRINTS = PRODUCTS;
+window.DREVIK_PRINTS = CHAPTERS;
 
 const journeyNav = $('#journey-nav');
 if (journeyNav) {
     journeyNav.innerHTML = `
         <ol>
-            ${PRODUCTS.map((product, i) => `
+            ${CHAPTERS.map((product, i) => `
                 <li><a href="#etapa-${i + 1}" data-step="${i}"><span class="journey-bar"><span></span></span><span class="journey-name">${product.step}</span></a></li>
             `).join('')}
         </ol>
@@ -1486,7 +1611,7 @@ if (journeyNav) {
 // O exemplo em "como comprar" é a mensagem de verdade que a sacola escreve
 const orderExample = $('#order-example');
 if (orderExample) {
-    const items = [PRODUCTS[0], PRODUCTS[1]].map(({ name, price }) => ({ name, price, size: 'G', quantity: 1 }));
+    const items = PRODUCTS.slice(0, 2).map(({ name, price }) => ({ name, price, size: 'G', quantity: 1 }));
     orderExample.innerHTML = orderHTML({
         code: 'DRV-7K2M4X',
         payment: 'pago',
@@ -1552,6 +1677,74 @@ if (shopGrid) {
 }
 
 // =========================================
+// AVISE QUANDO VOLTAR
+// =========================================
+const setupRestock = (product) => {
+    const form = $('#restock-form');
+    const result = $('#restock-result');
+    $('#restock-open').addEventListener('click', ({ currentTarget }) => {
+        form.hidden = !form.hidden;
+        currentTarget.setAttribute('aria-expanded', String(!form.hidden));
+        if (!form.hidden) form.elements.email.focus();
+    });
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const { size, email } = Object.fromEntries(new FormData(form));
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+            result.textContent = 'Confira o e-mail.';
+            form.elements.email.focus();
+            return;
+        }
+        const button = form.querySelector('button');
+        button.disabled = true;
+        try {
+            const response = await fetch('/api/avise', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ product: product.id, size, email: email.trim() })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error);
+            result.textContent = `Combinado. Quando o ${size} voltar, você recebe um e-mail.`;
+        } catch (error) {
+            result.textContent = (error instanceof TypeError ? '' : error.message) || 'Não deu para anotar agora. Tente de novo.';
+        }
+        button.disabled = false;
+    });
+};
+
+// =========================================
+// AVALIAÇÕES DA PEÇA: só de quem comprou e recebeu
+// =========================================
+const REVIEW_FITS = { pequeno: 'Ficou pequena', certo: 'Vestiu certo', grande: 'Ficou grande' };
+const showReviews = async (product) => {
+    const section = document.createElement('section');
+    section.className = 'reviews-section';
+    section.id = 'avaliacoes';
+    section.setAttribute('aria-labelledby', 'reviews-title');
+    section.innerHTML = '<h2 class="display related-title" id="reviews-title">Quem já veste</h2><div class="reviews-list" id="reviews-list"></div>';
+    $('.story').after(section);
+    try {
+        const response = await fetch(`/api/avaliacao?peca=${product.id}`);
+        const { reviews } = await response.json();
+        if (!reviews.length) throw new Error();
+        const right = reviews.filter(({ fit }) => fit === 'certo').length;
+        section.querySelector('h2').insertAdjacentHTML('afterend', `<p class="reviews-sum"><strong>${String(product.reviews.average).replace('.', ',')} de 5</strong> ${reviews.length > 2 ? `Vestiu certo para ${right} de ${reviews.length}.` : ''}</p>`);
+        $('#reviews-list').innerHTML = reviews.map(({ rating, fit, body, name, size, photo, reply, at }) => `
+            <article class="review">
+                ${photo ? `<img src="foto/avaliacao/${escapeHTML(photo)}.webp" alt="Foto de ${escapeHTML(name)} com a ${product.name}" loading="lazy">` : ''}
+                <div class="stitches" role="img" aria-label="${rating} de 5">${[1, 2, 3, 4, 5].map(i => `<i${i <= rating ? ' class="is-on"' : ''}></i>`).join('')}</div>
+                ${body ? `<p>${escapeHTML(body)}</p>` : ''}
+                <p class="review-who">${escapeHTML(name)}, tamanho ${escapeHTML(size)}. ${REVIEW_FITS[fit] || ''}, em <time datetime="${new Date(at).toISOString().slice(0, 10)}">${new Date(at).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</time></p>
+                ${reply ? `<p class="review-reply"><strong>DREVIK</strong> ${escapeHTML(reply)}</p>` : ''}
+            </article>`).join('');
+    } catch {
+        section.remove();
+        $('.product-rating')?.remove();
+    }
+};
+
+// =========================================
 // PÁGINA DE PRODUTO (product.html)
 // =========================================
 const productLayout = $('#product-layout');
@@ -1588,6 +1781,7 @@ if (productLayout) {
             description: product.story,
             image: new URL(product.images[product.printSide].src, window.location.href).href,
             brand: { '@type': 'Brand', name: 'DREVIK' },
+            ...(product.reviews ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: product.reviews.average, reviewCount: product.reviews.count } } : {}),
             offers: {
                 '@type': 'Offer',
                 url: productUrl,
@@ -1598,6 +1792,7 @@ if (productLayout) {
             }
         });
         document.head.appendChild(productData);
+        countVisit('peca', product.id);
 
         const otherSide = product.printSide === 'costas' ? 'frente' : 'costas';
         const gallery = [
@@ -1606,12 +1801,13 @@ if (productLayout) {
             product.images[`${product.printSide}Flat`],
             product.images[`${otherSide}Flat`]
             // Mesmas fotos, todas em 4:5: a pessoa e a peça aparecem inteiras no quadro
-        ].map(image => ({ ...image, src: image.src.replace('/colecao/', '/galeria/1200/') }));
+        ].filter(Boolean).map(image => ({ ...image, src: image.src.replace('/colecao/', '/galeria/1200/') }));
         const photoShape = (image) => image.cortada ? 'is-cropped' : image.fundo?.length === 6 ? 'is-soft' : '';
         // Fundo oposto à cor da peça: preta sobre claro, off white sobre escuro
         document.documentElement.dataset.tone = colors0IsDark(product) ? 'light' : 'dark';
         const colors = product.colors;
         const isSaved = getWishlist().includes(product.id);
+        const sizesOut = product.isSoldOut ? product.sizes : product.sizesOutOfStock;
         const installment = formatPrice(product.price / MAX_INSTALLMENTS);
         const pairForFreeShipping = product.price * 2 >= FREE_SHIPPING_MIN;
         const hasSizeGuide = Boolean(SIZE_GUIDE[product.category]);
@@ -1657,6 +1853,7 @@ if (productLayout) {
                     <strong class="product-price">${formatPrice(product.price)}</strong>
                     <span class="product-installments">ou ${MAX_INSTALLMENTS}x de ${installment} sem juros</span>
                 </div>
+                ${product.reviews ? `<a class="product-rating" href="#avaliacoes">${String(product.reviews.average).replace('.', ',')} de 5, ${product.reviews.count} ${product.reviews.count === 1 ? 'avaliação' : 'avaliações'}</a>` : ''}
 
                 ${colors.length > 1 ? `
                     <div class="selector-group">
@@ -1690,8 +1887,17 @@ if (productLayout) {
                     </div>
                     <p class="size-fit" id="size-fit" aria-live="polite"></p>
                     <p class="size-error" id="size-error" role="alert"></p>
-                    ${product.sizesOutOfStock.length ? `<p class="size-note">${product.sizesOutOfStock.join(', ')} esgotado. <a href="${whatsappUrl(`Olá, DREVIK! Quero saber quando a ${product.name} volta no tamanho ${product.sizesOutOfStock.join(', ')}.`)}" target="_blank" rel="noopener">Avisar quando voltar</a></p>` : ''}
+                    ${sizesOut.length ? `
+                        <p class="size-note">${product.isSoldOut ? 'Todos os tamanhos esgotados.' : `${sizesOut.join(', ')} esgotado.`} <button type="button" id="restock-open" aria-expanded="false" aria-controls="restock-form">Avisar quando voltar</button></p>` : ''}
                 </fieldset>
+
+                ${sizesOut.length ? `
+                    <form class="restock-form" id="restock-form" novalidate hidden>
+                        <div class="restock-sizes" role="radiogroup" aria-label="Tamanho">${sizesOut.map((size, i) => `<label><input type="radio" name="size" value="${size}" ${i ? '' : 'checked'}><span>${size}</span></label>`).join('')}</div>
+                        <label class="pay-field"><span>Seu e-mail</span><input class="cep-input" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" required></label>
+                        <button type="submit" class="btn">Quero saber</button>
+                        <p role="status" id="restock-result"></p>
+                    </form>` : ''}
 
                 <div class="product-actions" id="product-actions">
                     <div class="product-actions-row">
@@ -1701,9 +1907,11 @@ if (productLayout) {
                     </div>
                     ${product.isSoldOut ? '' : '<button type="button" class="btn btn-block" id="btn-buy-now">Comprar agora</button>'}
                     <ul class="product-hints">
-                        <li>Pix, boleto ou cartão, em até 3x sem juros. O frete aparece na sacola, pelo CEP.</li>
+                        <li>Pix, boleto ou cartão, em até ${MAX_INSTALLMENTS}x sem juros. O frete aparece na sacola, pelo CEP.</li>
+                        ${product.model ? `<li>Na foto: ${product.model}.</li>` : ''}
                         ${pairForFreeShipping ? '<li>Levando duas peças, o frete sai grátis.</li>' : ''}
                     </ul>
+                    ${product.fabric?.length ? `<details class="product-fabric"><summary>Tecido e cuidados</summary><ul>${product.fabric.map(line => `<li>${line}</li>`).join('')}</ul></details>` : ''}
                     <button type="button" class="share-btn" id="share-product">Compartilhar esta peça</button>
                 </div>
 
@@ -1713,7 +1921,7 @@ if (productLayout) {
         // A história aparece sobre o tecido da própria peça, com a estampa em tamanho grande
         productLayout.insertAdjacentHTML('afterend', `
             <section class="story ${colors0IsDark(product) ? 'story-dark' : 'story-light'}" aria-labelledby="story-title">
-                <img class="story-art" src="${product.ink}" alt="Estampa da ${product.name}" loading="lazy">
+                ${product.ink ? `<img class="story-art" src="${product.ink}" alt="Estampa da ${product.name}" loading="lazy">` : ''}
                 <div class="story-text">
                     <h2 class="display" id="story-title">${product.step}</h2>
                     ${product.description.map(paragraph => `<p>${paragraph}</p>`).join('')}
@@ -1721,6 +1929,8 @@ if (productLayout) {
                 </div>
             </section>
         `);
+        if (product.reviews) showReviews(product);
+        if (sizesOut.length) setupRestock(product);
 
         // === Compartilhar ===
         // O link leva à página curta da peça, que traz a foto e o nome na prévia das conversas
@@ -1783,6 +1993,8 @@ if (productLayout) {
                 $('#size-fit').textContent = fit
                     ? `${selectedSize}: ${fit.largura} cm de largura, ${fit.altura} cm de altura, manga de ${fit.manga} cm.`
                     : '';
+                const left = product.left?.[selectedSize];
+                if (left) $('#size-fit').insertAdjacentHTML('beforeend', ` <strong>${left === 1 ? 'Última peça neste tamanho.' : `Últimas ${left} neste tamanho.`}</strong>`);
                 sizeGroup.classList.remove('has-error');
                 sizeError.textContent = '';
                 buyBarBtn.textContent = `Colocar ${selectedSize} na sacola`;
@@ -1901,7 +2113,7 @@ window.addEventListener('scroll', () => {
     const y = window.scrollY;
     if (Math.abs(y - lastScroll) < 6) return;
     const away = y > lastScroll && y > 80;
-    siteHeader.classList.toggle('is-solid', y > 80);
+    siteHeader.classList.toggle('is-solid', y > 24);
     document.documentElement.classList.toggle('header-away', away);
     lastScroll = y;
 }, { passive: true });

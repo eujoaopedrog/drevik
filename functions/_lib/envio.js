@@ -8,7 +8,7 @@ import '../../products.js';
 import { digits, hashFor, seal, text, unseal } from './base.js';
 import { piecesTotal } from './sacola.js';
 
-const { store, findShipping } = globalThis.DREVIK_CATALOG;
+const { findShipping } = globalThis.DREVIK_CATALOG;
 const SETTINGS_ID = 'envio';
 const QUOTE_TIME = 30 * 60 * 1000;
 const CHECK_EVERY = 30 * 60 * 1000;
@@ -145,13 +145,14 @@ const bestOptions = (options) => options
     .filter((option, i, list) => !list.slice(0, i).some(other => other.days <= option.days))
     .slice(0, MAX_OPTIONS);
 
-const withPrices = (options, pieces) => {
+const withPrices = (options, pieces, store) => {
     // No frete grátis, a opção mais barata sai de graça e as outras cobram só a diferença
     const gift = pieces >= store.freeShippingMin * 100 ? options[0].cost : 0;
     return options.map(({ cost, ...option }) => ({ ...option, cost: cost / 100, price: (cost - gift) / 100 }));
 };
 
-export const quoteShipping = async (env, db, cep, lines) => {
+// As regras vêm do catálogo do banco: valor do frete grátis e preço por região
+export const quoteShipping = async (env, db, cep, lines, catalog) => {
     const pieces = piecesTotal(lines);
     if (hasMelhorEnvio(env)) {
         const settings = await loadSettings(env, db);
@@ -159,14 +160,14 @@ export const quoteShipping = async (env, db, cep, lines) => {
             const key = await hashFor(env, 'frete', `${cep}|${lines.map(({ product, size, quantity }) => `${product.id}-${size}-${quantity}`).sort().join('|')}`);
             const now = Date.now();
             const saved = await db.prepare('SELECT data FROM quotes WHERE id = ? AND expires_at > ?').bind(key, now).first();
-            if (saved) return withPrices(JSON.parse(saved.data), pieces);
+            if (saved) return withPrices(JSON.parse(saved.data), pieces, catalog.store);
             try {
                 const options = bestOptions(await askQuote(env, settings, cep, lines));
                 if (options.length) {
                     await db.prepare('DELETE FROM quotes WHERE expires_at <= ?').bind(now).run();
                     await db.prepare('INSERT INTO quotes (id, expires_at, data) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET expires_at = ?2, data = ?3')
                         .bind(key, now + QUOTE_TIME, JSON.stringify(options)).run();
-                    return withPrices(options, pieces);
+                    return withPrices(options, pieces, catalog.store);
                 }
                 console.error('Nenhuma opção de frete para a consulta');
             } catch (error) {
@@ -174,8 +175,8 @@ export const quoteShipping = async (env, db, cep, lines) => {
             }
         }
     }
-    const zone = findShipping(cep);
-    return zone ? withPrices([{ id: 'fixo', name: 'Entrega padrão', cost: zone.price * 100, days: null }], pieces) : [];
+    const zone = catalog.findShipping(cep);
+    return zone ? withPrices([{ id: 'fixo', name: 'Entrega padrão', cost: zone.price * 100, days: null }], pieces, catalog.store) : [];
 };
 
 // =========================================

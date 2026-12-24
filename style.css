@@ -5705,3 +5705,338 @@ body[data-stage="dark"] .panel-photo {
         height: 4px;
     }
 }
+
+/* =========================================
+   LOJA LIGADA AO PAINEL: aviso, últimas unidades, cupom e avaliações
+   ========================================= */
+.has-notice {
+    --header-height: 6.25rem;
+}
+
+.has-notice .site-header {
+    grid-template-rows: 2rem 1fr;
+}
+
+.shop-notice {
+    grid-column: 1 / -1;
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter);
+    overflow: hidden;
+    background: var(--luz);
+    color: var(--preto);
+    font-size: 0.92rem;
+    font-weight: 500;
+    text-align: center;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+a.shop-notice:hover {
+    text-decoration: underline;
+}
+
+.footer-seller {
+    margin-bottom: 0.35rem;
+}
+
+.fresh {
+    position: relative;
+    z-index: 2;
+    padding: clamp(3rem, 6vw, 6rem) var(--gutter);
+    background: var(--preto);
+    color: var(--osso);
+}
+
+.fresh .related-title {
+    padding: 0;
+    margin-bottom: 1.5rem;
+}
+
+.fresh .shop-grid {
+    gap: 1.5rem 1rem;
+}
+
+.fresh .shop-grid .product-card .card-info {
+    padding-inline: 0;
+}
+
+.size-note button {
+    min-height: 44px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+}
+
+.restock-form {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1.1rem;
+    border: 1px dashed currentColor;
+}
+
+.restock-form[hidden] {
+    display: none;
+}
+
+.restock-form [role="status"] {
+    line-height: 1.45;
+}
+
+.restock-form [role="status"]:empty {
+    display: none;
+}
+
+.restock-sizes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.restock-sizes label,
+.review-choice label {
+    position: relative;
+}
+
+.restock-sizes input,
+.review-choice input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.restock-sizes span,
+.review-choice span {
+    display: grid;
+    place-items: center;
+    min-width: 48px;
+    min-height: 44px;
+    padding: 0 0.8rem;
+    border: 1px solid currentColor;
+}
+
+:is(.restock-sizes, .review-choice) :checked + span {
+    background: var(--fg);
+    color: var(--bg);
+}
+
+:is(.restock-sizes, .review-choice) :focus-visible + span {
+    outline: 2px solid var(--luz);
+    outline-offset: 3px;
+}
+
+.size-fit strong {
+    display: block;
+    font-weight: 600;
+}
+
+.product-rating {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-underline-offset: 0.25em;
+}
+
+.product-fabric summary {
+    min-height: 44px;
+    padding: 0.65rem 0;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.product-fabric ul {
+    padding: 0 0 0.75rem;
+    list-style: none;
+    line-height: 1.6;
+}
+
+/* Cupom no pagamento */
+.pay-coupon dd {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.pay-coupon input {
+    width: 9rem;
+    min-height: 40px;
+    padding: 0.4rem 0.6rem;
+    text-transform: uppercase;
+}
+
+.pay-coupon input::placeholder {
+    text-transform: none;
+}
+
+.pay-coupon button {
+    min-height: 40px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+}
+
+.coupon-result {
+    font-size: 0.95rem;
+    line-height: 1.4;
+}
+
+.coupon-result:empty {
+    display: none;
+}
+
+/* Avaliações: a nota é uma costura de cinco pontos */
+.reviews-section {
+    padding: clamp(3rem, 6vw, 6rem) var(--gutter);
+    scroll-margin-top: var(--header-height);
+}
+
+.reviews-section .related-title {
+    padding: 0;
+}
+
+.reviews-sum {
+    margin: 0.75rem 0 2rem;
+    font-size: 1.1rem;
+    line-height: 1.5;
+}
+
+.reviews-sum strong {
+    margin-right: 0.5rem;
+    font-weight: 600;
+}
+
+.reviews-list {
+    columns: 3 20rem;
+    column-gap: 2.5rem;
+}
+
+.review {
+    display: grid;
+    gap: 0.75rem;
+    margin-bottom: 2.5rem;
+    break-inside: avoid;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.review img {
+    width: 100%;
+    max-height: 30rem;
+    object-fit: cover;
+}
+
+.stitches {
+    display: flex;
+    gap: 0.35rem;
+}
+
+.stitches i {
+    width: 1.6rem;
+    border-top: 3px solid currentColor;
+    opacity: 0.22;
+}
+
+.stitches .is-on {
+    opacity: 1;
+}
+
+.review-who {
+    font-size: 0.95rem;
+    opacity: 0.75;
+}
+
+.review-reply {
+    padding-left: 1rem;
+    border-left: 2px dashed currentColor;
+}
+
+.review-reply strong {
+    display: block;
+    font-weight: 600;
+}
+
+/* Página de avaliar */
+.review-page {
+    display: grid;
+    gap: 2.5rem;
+    max-width: 44rem;
+}
+
+.review-form {
+    display: grid;
+    gap: 1.5rem;
+    padding: 2rem 0;
+    border-top: 1px dashed currentColor;
+}
+
+.review-form > header {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+}
+
+.review-form > header img {
+    width: 5rem;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+}
+
+.review-form h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+}
+
+.review-form fieldset {
+    min-width: 0;
+    border: 0;
+}
+
+.review-form legend {
+    margin-bottom: 0.75rem;
+    font-weight: 500;
+}
+
+.review-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.review-form textarea {
+    width: 100%;
+    padding: 0.8rem;
+    border: 1px solid currentColor;
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.review-form .btn {
+    justify-self: start;
+}
+
+.review-form input[type="file"] {
+    max-width: 100%;
+    min-height: 44px;
+    font: inherit;
+}
+
+@media (max-width: 768px) {
+    .has-notice {
+        --header-height: 5.4rem;
+    }
+}

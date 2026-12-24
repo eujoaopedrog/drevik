@@ -5,6 +5,8 @@
 import { refuse } from '../_lib/base.js';
 
 const MAX_BODY = 16 * 1024;
+// A descrição de uma peça é o maior texto que a loja recebe
+const MAX_PANEL_BODY = 64 * 1024;
 
 const HEADERS = {
     'Cache-Control': 'no-store',
@@ -17,8 +19,8 @@ const HEADERS = {
     'X-Robots-Tag': 'noindex'
 };
 
-const readBody = async (request) => {
-    if (Number(request.headers.get('Content-Length')) > MAX_BODY) return null;
+const readBody = async (request, max) => {
+    if (Number(request.headers.get('Content-Length')) > max) return null;
     const reader = request.body?.getReader();
     if (!reader) return '';
     const decoder = new TextDecoder();
@@ -27,7 +29,7 @@ const readBody = async (request) => {
     // Para de ler assim que passa do limite, mesmo que o tamanho declarado seja falso
     for (let part = await reader.read(); !part.done; part = await reader.read()) {
         size += part.value.byteLength;
-        if (size > MAX_BODY) {
+        if (size > max) {
             await reader.cancel();
             return null;
         }
@@ -46,9 +48,11 @@ const handle = async (context) => {
     // O aviso do Mercado Pago vem de fora; todo o resto só vale a partir do próprio site
     if (pathname !== '/api/aviso') {
         if (request.headers.get('Origin') !== origin) return refuse('Pedido recusado.', 403);
+        // A foto vem como texto e é lida em foto.js, só depois de conferir a permissão
+        if (/^\/api\/foto\/?$/.test(pathname)) return /^text\/plain\b/i.test(request.headers.get('Content-Type') || '') ? context.next() : refuse('Formato não aceito.', 415);
         if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return refuse('Formato não aceito.', 415);
     }
-    const body = await readBody(request);
+    const body = await readBody(request, pathname === '/api/gestao' ? MAX_PANEL_BODY : MAX_BODY);
     if (body === null) return refuse('Pedido grande demais.', 413);
     try {
         data.body = JSON.parse(body || '{}');
@@ -70,5 +74,7 @@ export const onRequest = async (context) => {
     }
     const safe = new Response(response.body, response);
     Object.entries(HEADERS).forEach(([name, value]) => safe.headers.set(name, value));
+    // Só o catálogo e as avaliações, que são públicos, podem ficar guardados
+    if (response.ok && context.data.cache) safe.headers.set('Cache-Control', context.data.cache);
     return safe;
 };

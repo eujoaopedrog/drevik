@@ -1,14 +1,19 @@
 // =========================================
 // DREVIK — PAINEL DA LOJA
 // =========================================
-import { DAY, cityOf, dayStart, money, plural, safe } from './painel-base.js';
-import { renderLabels, renderShipping, setupLabels } from './painel-etiquetas.js';
-import { PERIODS, renderSummary } from './painel-resumo.js';
+import { $, DAY, cityOf, dayStart, decimal, downloadSheet, money, plural, safe } from './painel-base.js?v=23';
+import { setupCommand } from './painel-comando.js?v=23';
+import { renderStock, setupStock, stockAlerts } from './painel-estoque.js?v=23';
+import { renderLabels, renderShipping, setupLabels } from './painel-etiquetas.js?v=23';
+import { renderToday, setupToday } from './painel-hoje.js?v=23';
+import { renderStore, setupStore } from './painel-loja.js?v=23';
+import { renderProducts, setupProducts } from './painel-pecas.js?v=23';
+import { PERIODS, renderSummary } from './painel-resumo.js?v=23';
 
 const PASSWORD_KEY = 'drevik_painel';
 const PAGE = 40;
 const REMOVE_AT_ONCE = 5;
-const $ = (selector) => document.querySelector(selector);
+const REFRESH_EVERY = 90 * 1000;
 const login = $('#panel-login');
 const list = $('#panel-orders');
 const search = $('#panel-search');
@@ -41,9 +46,18 @@ let shipping = null;
 let tab = 'enviar';
 let days = 30;
 let shown = PAGE;
+let store = null;
+let view = 'today';
+let known = null;
 
-const request = async (options = {}, query = '') => {
-    const response = await fetch(`/api/painel${query}`, {
+const say = (text) => {
+    message.textContent = text;
+    clearTimeout(say.timer);
+    if (text && !text.endsWith('...')) say.timer = setTimeout(() => { message.textContent = ''; }, 9000);
+};
+
+const request = async (options = {}, query = '', path = 'painel') => {
+    const response = await fetch(`/api/${path}${query}`, {
         ...options,
         headers: { Authorization: `Bearer ${encodeURIComponent(password)}`, 'Content-Type': 'application/json' }
     });
@@ -51,6 +65,7 @@ const request = async (options = {}, query = '') => {
     if (!response.ok) throw Object.assign(new Error(data.error || 'O painel não respondeu. Tente de novo.'), { status: response.status });
     return data;
 };
+const manage = (body) => request({ method: 'POST', body: JSON.stringify(body) }, '', 'gestao');
 
 // =========================================
 // BUSCA E FILTROS
@@ -110,7 +125,7 @@ const orderCard = (order) => `
         <div>
             <ul>${order.items.map(item => `<li>${item.quantity}x ${safe(item.name)}, tamanho <strong>${safe(item.size)}</strong></li>`).join('')}</ul>
             ${order.delivery ? `<p>Entrega: ${safe(order.delivery.name)}</p>` : ''}
-            <p>${money(order.total)}, frete ${order.shipping ? money(order.shipping) : 'grátis'}${order.discount ? `, ${money(order.discount)} de desconto em pontos` : ''}</p>
+            <p>${money(order.total)}, frete ${order.shipping ? money(order.shipping) : 'grátis'}${order.discount ? `, ${money(order.discount)} de desconto em pontos` : ''}${order.coupon ? `, cupom ${safe(order.coupon.code)}` : ''}</p>
             ${order.note ? `<p>Observação: ${safe(order.note)}</p>` : ''}
         </div>
         <address>
@@ -137,6 +152,7 @@ const orderCard = (order) => `
                 </label>
                 <button type="submit" class="btn btn-primary">Salvar</button>
             </form>` : isUnpaid(order) ? '<div><button type="button" class="btn" data-action="remove">Excluir pedido</button></div>' : ''}
+        ${store?.returnable.includes(order.code) ? '<div><p>O valor foi devolvido. As peças já voltaram para a prateleira?</p><button type="button" class="btn" data-action="restock">Devolver ao estoque</button></div>' : ''}
     </article>
 `;
 
@@ -152,6 +168,7 @@ const render = () => {
         : 'Nenhum pedido aqui.';
     $('#panel-more').hidden = visible.length <= shown;
     $('#panel-export').hidden = !visible.length;
+    $('#panel-picking').hidden = tab !== 'enviar' || !visible.length;
     $('#panel-clear').hidden = ![...new FormData(search)].some(([key, value]) => key !== 'sort' && value && value !== '0');
     $('#panel-remove-all').hidden = tab !== 'abertos' || !visible.length;
     $('#panel-remove-all').textContent = visible.length === 1 ? 'Excluir este pedido' : `Excluir estes ${visible.length}`;
@@ -164,20 +181,47 @@ const renderBoard = () => {
     renderSummary($('#summary'), orders, days);
 };
 
+const badge = (name, count) => { $(`[data-badge="${name}"]`).textContent = count || ''; };
+
 const refresh = () => {
     fillOptions();
     render();
     renderBoard();
     renderLabels(orders, shipping);
+    renderToday();
+    renderProducts();
+    renderStock();
+    renderStore();
+    const toSend = orders.filter(TABS.enviar[1]);
+    badge('orders', toSend.length);
+    badge('labels', shipping.active && shipping.ready ? toSend.filter(order => order.label?.status !== 'pronta').length : 0);
+    badge('stock', stockAlerts().length);
+    badge('reviews', store.reviews.filter(({ status }) => status === 'nova').length);
 };
 
-const VIEWS = { orders: '#panel-orders-view', labels: '#panel-labels-view', summary: '#panel-summary-view', shipping: '#panel-shipping-view' };
-const showView = (view) => {
-    Object.entries(VIEWS).forEach(([key, id]) => { $(id).hidden = key !== view; });
-    document.querySelectorAll('[data-view]').forEach(button => {
-        button.classList.toggle('active', button.dataset.view === view);
-        button.setAttribute('aria-pressed', button.dataset.view === view);
+// Cada área tem endereço próprio: dá para salvar nos favoritos e voltar com o navegador
+const VIEWS = {
+    today: ['hoje', 'Hoje'], orders: ['pedidos', 'Pedidos'], labels: ['etiquetas', 'Etiquetas'], products: ['pecas', 'Peças'], stock: ['estoque', 'Estoque'],
+    coupons: ['cupons', 'Cupons'], reviews: ['avaliacoes', 'Avaliações'], customers: ['clientes', 'Clientes'], summary: ['relatorios', 'Relatórios'],
+    rules: ['automacoes', 'Automações'], shop: ['loja', 'Dados da loja'], shipping: ['envio', 'Envio']
+};
+const viewOf = (hash) => Object.keys(VIEWS).find(key => `#${VIEWS[key][0]}` === hash) || 'today';
+const closeSide = () => document.body.classList.remove('side-open');
+
+const showView = (next) => {
+    const moved = next !== view;
+    view = next;
+    const [hash, title] = VIEWS[view];
+    Object.keys(VIEWS).forEach(key => { $(`#panel-${key}-view`).hidden = key !== view; });
+    document.querySelectorAll('button[data-view]').forEach(button => {
+        if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
     });
+    $('#view-title').textContent = title;
+    $('#view-actions').replaceChildren(...[...document.querySelectorAll(`template[data-actions="${view}"]`)].map(({ content }) => content.cloneNode(true)));
+    if (window.location.hash !== `#${hash}`) window.history.pushState(null, '', `#${hash}`);
+    closeSide();
+    if (moved) window.scrollTo(0, 0);
 };
 
 // Abre a lista já filtrada, a partir do resumo ou de um pedido
@@ -197,12 +241,21 @@ const showOrders = ({ text = '', size = '' }, key = 'todos') => {
 // =========================================
 const setOpen = (open) => {
     login.hidden = open;
-    ['#panel-views', '#panel-refresh', '#panel-exit'].forEach(id => { $(id).hidden = !open; });
-    if (!open) Object.values(VIEWS).forEach(id => { $(id).hidden = true; });
+    ['#panel-side', '#panel-stage', '#panel-dock'].forEach(id => { $(id).hidden = !open; });
 };
 
-const load = async () => {
-    message.textContent = 'Carregando pedidos...';
+// Venda que entrou com o painel aberto: aviso na tela e número no título da aba
+const noticeSales = () => {
+    const paid = orders.filter(order => order.payment === 'pago').map(order => order.code);
+    const fresh = known ? orders.filter(order => order.payment === 'pago' && !known.has(order.code)) : [];
+    known = new Set(paid);
+    if (!fresh.length) return;
+    say(fresh.length === 1 ? `Venda nova: ${money(fresh[0].total)}, de ${fresh[0].customer.name}.` : `${fresh.length} vendas novas, ${money(fresh.reduce((sum, order) => sum + order.total, 0))}.`);
+    if (document.hidden) document.title = `(${fresh.length}) Venda nova | DREVIK`;
+};
+
+const load = async ({ quiet = false } = {}) => {
+    if (!quiet) say('Carregando...');
     try {
         const all = new Map();
         let next = null;
@@ -212,40 +265,61 @@ const load = async () => {
             if (page.shipping) ({ shipping } = page);
             next = page.next;
         } while (next);
+        const data = await request({}, '', 'gestao');
+        // Quem começou a mexer em algo durante a espera não perde o que escreveu
+        if (quiet && isBusy()) return;
         orders = [...all.values()];
+        store = data;
+        globalThis.DREVIK_CATALOG.products.splice(0, Infinity, ...store.products);
         sessionStorage.setItem(PASSWORD_KEY, password);
         const first = !login.hidden;
         setOpen(true);
         refresh();
         if (first) {
             renderShipping(shipping);
-            showView('orders');
+            showView(viewOf(window.location.hash));
         }
-        message.textContent = '';
+        if (!quiet) say('');
+        noticeSales();
+        $('#panel-live').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
     } catch (error) {
         if (error.status === 401) {
             sessionStorage.removeItem(PASSWORD_KEY);
             setOpen(false);
         }
-        message.textContent = error.message;
+        if (!quiet || error.status === 401) say(error.message);
+        else $('#panel-live').textContent = 'Sem conexão. Tentando de novo.';
     }
 };
+
+// Com um formulário aberto ou preenchido, a atualização automática espera
+const isBusy = () => Boolean(document.querySelector('dialog[open], [data-dirty]')
+    || document.activeElement?.closest('.stage :is(input, select, textarea, form)'));
+setInterval(() => {
+    if (login.hidden && !document.hidden && !isBusy()) load({ quiet: true });
+}, REFRESH_EVERY);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) document.title = 'Painel | DREVIK';
+});
 
 login.addEventListener('submit', (event) => {
     event.preventDefault();
     password = login.elements.password.value;
     load();
 });
-$('#panel-refresh').addEventListener('click', load);
+$('#panel-refresh').addEventListener('click', () => load());
 $('#panel-exit').addEventListener('click', () => {
     sessionStorage.removeItem(PASSWORD_KEY);
     window.location.reload();
 });
 
-$('#panel-views').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-view]');
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-view]');
     if (button) showView(button.dataset.view);
 });
+window.addEventListener('popstate', () => { if (login.hidden) showView(viewOf(window.location.hash)); });
+$('#side-open').addEventListener('click', () => document.body.classList.add('side-open'));
+$('#side-close').addEventListener('click', closeSide);
 $('#panel-filters').addEventListener('click', (event) => {
     const button = event.target.closest('[data-tab]');
     if (!button) return;
@@ -308,7 +382,7 @@ const removeOrders = async (codes) => {
     $('#panel-remove-all').disabled = true;
     try {
         for (let i = 0; i < codes.length; i += REMOVE_AT_ONCE) {
-            message.textContent = `Excluindo ${Math.min(i + REMOVE_AT_ONCE, codes.length)} de ${codes.length}...`;
+            say(`Excluindo ${Math.min(i + REMOVE_AT_ONCE, codes.length)} de ${codes.length}...`);
             const result = await request({ method: 'POST', body: JSON.stringify({ remove: codes.slice(i, i + REMOVE_AT_ONCE) }) });
             result.removed.forEach(code => removed.add(code));
             kept.push(...result.kept);
@@ -321,8 +395,8 @@ const removeOrders = async (codes) => {
     refresh();
     // Um pedido mantido pode ter sido pago agora: a lista precisa mostrar isso
     if (kept.length) await load();
-    message.textContent = `${removed.size === 1 ? '1 pedido excluído.' : `${removed.size} pedidos excluídos.`}${
-        kept.map(({ code, reason }) => ` ${code}: ${reason}`).join('')}${problem}`;
+    say(`${removed.size === 1 ? '1 pedido excluído.' : `${removed.size} pedidos excluídos.`}${
+        kept.map(({ code, reason }) => ` ${code}: ${reason}`).join('')}${problem}`);
 };
 
 $('#panel-remove-all').addEventListener('click', () => removeOrders(findVisible().filter(isUnpaid).map(order => order.code)));
@@ -334,6 +408,15 @@ list.addEventListener('click', async (event) => {
     const { action } = button.dataset;
     if (action === 'remove') removeOrders([order.code]);
     if (action === 'customer') showOrders({ text: order.customer.phone });
+    if (action === 'restock') {
+        try {
+            await manage({ action: 'returnStock', code: order.code });
+            await load();
+            say(`As peças de ${order.code} voltaram para o estoque.`);
+        } catch (error) {
+            say(error.message);
+        }
+    }
     if (action === 'copy') {
         const { name, address, city, cep } = order.customer;
         try {
@@ -349,13 +432,6 @@ list.addEventListener('click', async (event) => {
 // =========================================
 // PLANILHA
 // =========================================
-// O apóstrofo impede que um nome começado em "=" vire fórmula no Excel
-const cell = (value) => {
-    const text = String(value ?? '');
-    return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
-};
-const decimal = (value) => value.toFixed(2).replace('.', ',');
-
 $('#panel-export').addEventListener('click', () => {
     const head = ['Pedido', 'Data', 'Pagamento', 'Etapa', 'Peças', 'Total', 'Frete', 'Desconto', 'Cliente', 'Telefone', 'E-mail', 'Endereço', 'Cidade', 'CEP', 'Rastreio', 'Observação'];
     const rows = findVisible().map(order => [
@@ -365,11 +441,26 @@ $('#panel-export').addEventListener('click', () => {
         order.customer.name, order.customer.phone, order.customer.email, order.customer.address, cityOf(order.customer),
         cepText(order.customer.cep), order.tracking, order.note
     ]);
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([`\ufeff${[head, ...rows].map(row => row.map(cell).join(';')).join('\r\n')}`], { type: 'text/csv;charset=utf-8' }));
-    link.download = `pedidos-drevik-${new Date().toLocaleDateString('sv-SE')}.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    downloadSheet('pedidos', [head, ...rows]);
+});
+
+// Folha para separar e embalar: primeiro o total de cada peça, depois pedido por pedido
+$('#panel-picking').addEventListener('click', () => {
+    const list = findVisible().filter(TABS.enviar[1]);
+    const pieces = new Map();
+    list.flatMap(order => order.items).forEach(item => {
+        const key = `${item.name}, tamanho ${item.size}`;
+        pieces.set(key, (pieces.get(key) || 0) + item.quantity);
+    });
+    const page = document.createElement('div');
+    page.className = 'picking';
+    page.innerHTML = `<h1>Separação, ${date(Date.now())}</h1>
+        <ul>${[...pieces].sort().map(([name, count]) => `<li><b>${count}</b> ${safe(name)}</li>`).join('')}</ul>
+        ${list.map(order => `<section><h2>${order.code}</h2><p>${safe(order.customer.name)}<br>${safe(order.customer.address)}<br>${safe(order.customer.city || '')} CEP ${safe(cepText(order.customer.cep))}</p>
+            <ul>${order.items.map(item => `<li><i></i>${item.quantity}x ${safe(item.name)}, tamanho <b>${safe(item.size)}</b></li>`).join('')}</ul>${order.note ? `<p>Observação: ${safe(order.note)}</p>` : ''}</section>`).join('')}`;
+    document.body.append(page);
+    window.addEventListener('afterprint', () => page.remove(), { once: true });
+    window.print();
 });
 
 // =========================================
@@ -386,13 +477,23 @@ list.addEventListener('submit', async (event) => {
         await request({ method: 'POST', body: JSON.stringify({ code, ...changes }) });
         Object.assign(orders.find(order => order.code === code), changes);
         refresh();
-        message.textContent = `Pedido ${code} atualizado.`;
+        say(`Pedido ${code} atualizado.`);
     } catch (error) {
-        message.textContent = error.message;
+        say(error.message);
         button.disabled = false;
     }
 });
 
-setupLabels({ request, load, confirmAction, say: (text) => { message.textContent = text; }, getOrders: () => orders });
+const shared = {
+    request, manage, load, confirmAction, say, showView, showOrders,
+    getOrders: () => orders, getStore: () => store, getShipping: () => shipping, getPassword: () => password,
+    showTab: (key) => showOrders({}, key)
+};
+setupLabels(shared);
+setupToday(shared);
+setupProducts(shared);
+setupStock(shared);
+setupStore(shared);
+setupCommand(shared);
 
 if (password) load();

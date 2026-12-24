@@ -349,7 +349,7 @@ const renderPhases = () => {
         const product = productOf(item);
         if (product && !owned.has(product.id)) owned.set(product.id, item.size);
     }));
-    $('#phases-text').textContent = owned.size === PRODUCTS.length ? 'As quatro são suas. Percurso completo.'
+    $('#phases-text').textContent = owned.size === PRODUCTS.length ? 'Todas são suas. Percurso completo.'
         : owned.size ? `${owned.size} de ${PRODUCTS.length}. As que faltam estão no escuro.`
             : 'Cada camiseta é uma etapa, e acende quando for sua. Escolha por onde começar.';
     $('#phases').innerHTML = PRODUCTS.map(product => {
