@@ -6,6 +6,8 @@
 // WebGL 2 puro. Se algo falhar, a frase normal da página continua lá.
 // =========================================
 
+import { checkCard, createWatch, linked, strength, weaken } from './forca.js?v=1';
+
 const QUAD = `#version 300 es
 in vec2 aCorner;
 void main() { gl_Position = vec4(aCorner, 0.0, 1.0); }`;
@@ -47,6 +49,8 @@ uniform sampler2D uCrumple;
 uniform sampler2D uDrape;
 uniform sampler2D uPull;
 uniform sampler2D uPrint;
+uniform sampler2D uNoise;   // sorteio pronto: a placa lê em vez de calcular
+uniform bool uPulled;       // alguém mexeu no pano, ou ele ainda balança
 uniform vec2 uCanvas;     // tamanho em pixels de verdade
 uniform vec2 uBox;        // tamanho em pixels de CSS
 uniform float uFrom;     // onde a tela começa dentro do tecido
@@ -78,7 +82,7 @@ float hash(vec2 p) {
 float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+    return textureLod(uNoise, (i + f + 0.5) / 256.0, 0.0).r;
 }
 
 // Malha de perto; de longe sobra só a fibra, sem desenho repetido
@@ -99,9 +103,13 @@ void main() {
 
     // Quanto o tecido foi puxado aqui, e onde ele se juntou
     vec2 cell = 1.0 / uCells;
-    vec4 pull = texture(uPull, uv);
-    float squeezeX = texture(uPull, uv + vec2(cell.x, 0.0)).z - texture(uPull, uv - vec2(cell.x, 0.0)).z;
-    float squeezeY = texture(uPull, uv + vec2(0.0, cell.y)).z - texture(uPull, uv - vec2(0.0, cell.y)).z;
+    vec4 pull = vec4(0.0);
+    float squeezeX = 0.0, squeezeY = 0.0;
+    if (uPulled) {
+        pull = textureLod(uPull, uv, 0.0);
+        squeezeX = textureLod(uPull, uv + vec2(cell.x, 0.0), 0.0).z - textureLod(uPull, uv - vec2(cell.x, 0.0), 0.0).z;
+        squeezeY = textureLod(uPull, uv + vec2(0.0, cell.y), 0.0).z - textureLod(uPull, uv - vec2(0.0, cell.y), 0.0).z;
+    }
     float strain = pull.w;
     vec2 q = p - pull.xy;
 
@@ -163,7 +171,7 @@ void main() {
     if (printed > 0.0) for (int i = 0; i < 8; i++) {
         float turn = float(i) * 0.7854;
         vec2 to = vec2(cos(turn), sin(turn));
-        vec4 near = texture(uPrint, printUv + to * swell * perPx);
+        vec4 near = textureLod(uPrint, printUv + to * swell * perPx, 0.0);
         rise += to * max(near.r, near.g);
     }
     rise *= 0.25;
@@ -210,7 +218,7 @@ void main() {
     color = vec4(clamp(result, 0.0, 1.0) * inside, inside);
 }`;
 
-const buildProgram = (gl, source) => {
+const startProgram = (gl, source) => {
     const program = gl.createProgram();
     [[gl.VERTEX_SHADER, QUAD], [gl.FRAGMENT_SHADER, source]].forEach(([type, code]) => {
         const shader = gl.createShader(type);
@@ -220,6 +228,10 @@ const buildProgram = (gl, source) => {
     });
     gl.bindAttribLocation(program, 0, 'aCorner');
     gl.linkProgram(program);
+    return program;
+};
+
+const finishProgram = (gl, program) => {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
         throw new Error(gl.getAttachedShaders(program).map(shader => gl.getShaderInfoLog(shader)).join('\n') || 'tecido');
     }
@@ -390,6 +402,9 @@ const drawPrint = (paper, section, title, sign, hem, scale) => {
     place(sign, '#0f0', 'normal');
 };
 
+// O que um tecido aprendeu sobre o aparelho vale para o próximo da página
+let learned = 1;
+
 // last: a seção é a última da página e pode ser mais baixa que a tela
 export const createCloth = async (section, {
     still = false, velocity = () => 0, room = () => 72, last: closing = false,
@@ -405,17 +420,22 @@ export const createCloth = async (section, {
     // Nem todo celular grava em textura de alta precisão: nele o relevo usa a comum
     const precise = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
 
+    checkCard(gl);
+    if (strength() === 1) learned = Math.min(learned, 0.8);
+    // A placa monta os programas enquanto o relevo e as letras chegam
+    const parts = [startProgram(gl, RELIEF), startProgram(gl, CLOTH)];
+
     const titleStyle = getComputedStyle(title), signStyle = getComputedStyle(sign);
     const atlas = new Image();
     atlas.src = new URL('../img/tecido.webp?v=1', import.meta.url);
     await Promise.all([
         atlas.decode(),
         document.fonts.load(`${titleStyle.fontWeight} 80px ${titleStyle.fontFamily}`, title.textContent),
-        document.fonts.load(`${signStyle.fontWeight} 80px ${signStyle.fontFamily}`, sign.textContent)
+        document.fonts.load(`${signStyle.fontWeight} 80px ${signStyle.fontFamily}`, sign.textContent),
+        ...parts.map(program => linked(gl, program))
     ]);
 
-    const relief = buildProgram(gl, RELIEF);
-    const cloth = buildProgram(gl, CLOTH);
+    const [relief, cloth] = parts.map(program => finishProgram(gl, program));
     const corners = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, corners);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -424,7 +444,7 @@ export const createCloth = async (section, {
 
     // ----- Relevo, uma vez só
     const RANGE = 1.55;
-    const BAKED = 1024;
+    const BAKED = strength() === 1 ? 512 : 1024;
     const [crumple, drape] = [makeTexture(gl, gl.LINEAR, gl.REPEAT), makeTexture(gl, gl.LINEAR, gl.REPEAT)];
     const source = makeTexture(gl, gl.NEAREST);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
@@ -451,6 +471,9 @@ export const createCloth = async (section, {
 
     const pullTexture = makeTexture(gl);
     const printTexture = makeTexture(gl);
+    const noiseTexture = makeTexture(gl, gl.LINEAR, gl.REPEAT);
+    const lots = new Uint8Array(256 * 256).map(() => Math.random() * 256);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, lots);
     const paper = document.createElement('canvas');
     const net = createNet();
     const { at } = cloth;
@@ -461,7 +484,7 @@ export const createCloth = async (section, {
     const pinned = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     let width = 0, height = 0, unit = 1, hem = 0;
     // Aparelho lento: desenha menor numa folha à parte e amplia
-    let quality = 1;
+    let quality = learned;
     const smaller = { frame: gl.createFramebuffer(), buffer: gl.createRenderbuffer(), width: 0, height: 0 };
     const setQuality = () => {
         smaller.width = Math.round(canvas.width * quality);
@@ -477,6 +500,7 @@ export const createCloth = async (section, {
         gl.uniform2f(at.uCanvas, smaller.width, smaller.height);
     };
     let open = still ? 1 : 0;
+    let moving = false;
     const lamp = { x: 0, y: 0, force: 0, on: false };
 
     const uploadPull = () => {
@@ -513,7 +537,9 @@ export const createCloth = async (section, {
         gl.activeTexture(gl.TEXTURE3);
         gl.bindTexture(gl.TEXTURE_2D, printTexture);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paper);
-        ['uCrumple', 'uDrape', 'uPull', 'uPrint'].forEach((name, i) => gl.uniform1i(at[name], i));
+        gl.activeTexture(gl.TEXTURE4);
+        gl.bindTexture(gl.TEXTURE_2D, noiseTexture);
+        ['uCrumple', 'uDrape', 'uPull', 'uPrint', 'uNoise'].forEach((name, i) => gl.uniform1i(at[name], i));
         setQuality();
         gl.uniform2f(at.uBox, width, height);
         gl.uniform2f(at.uCells, net.cols, net.rows);
@@ -525,16 +551,31 @@ export const createCloth = async (section, {
         gl.uniform4f(at.uText, x, y, x + area.width, y + area.height);
     };
 
-    const draw = (seconds) => {
-        gl.uniform1f(at.uFrom, pinned ? hem - section.getBoundingClientRect().top : 0);
+    // Só a faixa que aparece na tela é desenhada. No toque ela leva uma folga, porque
+    // a página rola sem esperar o desenho
+    const clip = (top, scale, tall) => {
+        const start = pinned ? top - hem : 0;
+        const spare = pinned ? 2 : window.innerHeight * 0.4;
+        const from = Math.max(0, pinned ? start - spare : hem - top - spare);
+        const to = pinned ? Math.min(window.innerHeight, start + height + spare) : Math.min(height, hem - top + window.innerHeight + spare);
+        const y = Math.floor(tall - to * scale), rows = Math.ceil((to - from) * scale) + 1;
+        gl.scissor(0, Math.max(0, y), canvas.width, Math.max(0, rows));
+    };
+
+    const draw = (seconds, top = section.getBoundingClientRect().top) => {
+        gl.uniform1f(at.uFrom, pinned ? hem - top : 0);
+        gl.uniform1i(at.uPulled, net.awake || moving ? 1 : 0);
         gl.uniform1f(at.uOpen, open);
         gl.uniform1f(at.uTime, still ? 0 : seconds);
         gl.uniform3f(at.uLamp, lamp.x, lamp.y, lamp.force);
         gl.bindFramebuffer(gl.FRAMEBUFFER, quality < 1 ? smaller.frame : null);
+        gl.enable(gl.SCISSOR_TEST);
+        clip(top, smaller.width / width, smaller.height);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         if (quality === 1) return;
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, smaller.frame);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        clip(top, canvas.width / width, canvas.height);
         gl.blitFramebuffer(0, 0, smaller.width, smaller.height, 0, 0, canvas.width, canvas.height, gl.COLOR_BUFFER_BIT, gl.LINEAR);
     };
 
@@ -542,8 +583,16 @@ export const createCloth = async (section, {
     let running = false;
     let last = 0;
     let rest = 0;
-    let slow = 0;
-    let counted = 0;
+    let skipped = 0;
+    let turn = false;
+    const before = { top: NaN, open: NaN };
+    // Aparelho que não acompanha recebe menos pixels
+    const watch = createWatch(() => {
+        if (quality <= 0.5) return;
+        quality = learned = Math.max(0.5, quality * 0.8);
+        weaken();
+        setQuality();
+    });
 
     const tick = (now) => {
         if (!running) return;
@@ -571,18 +620,17 @@ export const createCloth = async (section, {
             rest -= 1 / 120;
         }
         if (moved) uploadPull();
-        draw(now / 1000);
-
-        // Aparelho que não acompanha recebe menos pixels, uma vez
-        if (++counted > 20) slow += delta > 0.024 ? 1 : 0;
-        if (counted === 80) {
-            if (slow > 30 && quality > 0.6) {
-                quality *= 0.8;
-                setQuality();
-            }
-            counted = 0;
-            slow = 0;
-        }
+        moving = moved;
+        // Pano parado só respira, e bem devagar: um quadro sim, um não já basta
+        const quiet = !moved && top === before.top && open === before.open && lamp.force < 0.002;
+        skipped = quiet ? skipped + 1 : 0;
+        before.top = top;
+        before.open = open;
+        watch.frame(delta);
+        if (quiet && skipped % (strength() === 1 ? 3 : 2)) return;
+        // No toque a página rola por conta própria: o pano pode vir a cada dois quadros
+        if (!quiet && !pinned && strength() === 1 && (turn = !turn)) return;
+        draw(now / 1000, top);
     };
 
     // ----- Mouse e dedo
@@ -641,10 +689,10 @@ export const createCloth = async (section, {
         canvas.style.visibility = seen ? 'visible' : 'hidden';
         if (seen) {
             last = performance.now();
-            counted = slow = 0;
+            watch.reset();
             requestAnimationFrame(tick);
         }
-    }, { rootMargin: '10% 0px' }).observe(section);
+    }, { rootMargin: pinned ? '10% 0px' : '40% 0px' }).observe(section);
 
     let timer = 0;
     const measure = () => {

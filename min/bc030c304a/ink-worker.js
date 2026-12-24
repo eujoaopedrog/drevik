@@ -1,0 +1,1 @@
+import{sampleAllShapes as a}from"./ink-sampler.js";self.addEventListener("message",async({data:s})=>{try{const{shapes:e,dust:r,rand:f}=await a(s.baseUrl,s.count),t=e.flatMap(o=>[o.positions.buffer,o.colors?.buffer].filter(Boolean)).concat(r.buffer,f.buffer);self.postMessage({shapes:e,dust:r,rand:f},t)}catch(e){self.postMessage({error:String(e)})}});

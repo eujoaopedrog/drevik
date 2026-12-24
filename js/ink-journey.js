@@ -3,26 +3,25 @@
 // Um único campo de partículas que assume a forma de cada estampa.
 // Desenha direto na placa de vídeo, sem biblioteca, e só quando algo muda.
 // =========================================
+import { checkCard, createWatch, linked, strength, weaken } from './forca.js?v=1';
+
 const VERTEX = /* glsl */ `
-    // Posições chegam compactadas em 16 bits, entre -1 e 1
-    attribute vec4 aDk;
-    attribute vec4 aDoor;
-    attribute vec4 aPath;
-    attribute vec4 aMirror;
-    attribute vec4 aRuins;
-    attribute vec4 aDust;
+    // Posições chegam compactadas em 16 bits, entre -1 e 1.
+    // Só as duas formas da passagem atual vão para a placa, e não as seis
+    attribute vec4 aFrom;
+    attribute vec4 aTo;
     attribute vec4 aGold;
     attribute vec4 aRand;
 
-    uniform float uProgress;
-    // Qual forma aparece em cada passo: o painel pode mudar a ordem das fases ou esconder uma
-    uniform float uOrder[6];
+    // Quanto da passagem já andou, de 0 a 1
+    uniform float uLocal;
     uniform float uTime;
-    // Caixa de cada forma na tela (centro x, centro y, tamanho): 0 é o DK, 1 a 4 as estampas
-    uniform vec3 uBox[5];
+    // Caixa de cada forma na tela: centro x, centro y, tamanho e profundidade
+    uniform vec4 uBoxFrom;
+    uniform vec4 uBoxTo;
     uniform float uSize;
     // Grão proporcional ao tamanho de cada forma: a estampa grande continua cheia de tinta
-    uniform float uGrain[6];
+    uniform vec2 uGrain;
     uniform float uGoldMix;
     uniform float uOpacity;
     uniform vec3 uInk;
@@ -35,41 +34,15 @@ const VERTEX = /* glsl */ `
     varying vec3 vColor;
     varying float vAlpha;
 
-    vec3 fit(vec4 p, vec3 box) {
-        return vec3(p.xy * box.z + box.xy, p.z);
-    }
-
-    // Cada forma ocupa a caixa que o CSS reservou para ela; a poeira cobre a tela toda
-    vec3 shape(int i) {
-        if (i <= 0) return fit(aDk, uBox[0]);
-        if (i == 1) return fit(aDoor, uBox[1]);
-        if (i == 2) return fit(aPath, uBox[2]);
-        if (i == 3) return fit(aMirror, uBox[3]);
-        if (i == 4) return fit(aRuins, uBox[4]);
-        return aDust.xyz * 4.0;
-    }
-
-    float grain(int i) {
-        if (i <= 0) return uGrain[0];
-        if (i == 1) return uGrain[1];
-        if (i == 2) return uGrain[2];
-        if (i == 3) return uGrain[3];
-        if (i == 4) return uGrain[4];
-        return uGrain[5];
-    }
-
-    int kind(int i) {
-        return int(uOrder[i > 5 ? 5 : i] + 0.5);
+    vec3 fit(vec4 p, vec4 box) {
+        return vec3(p.xy * box.z + box.xy, p.z * box.w);
     }
 
     void main() {
-        int from = int(floor(uProgress));
-        float local = uProgress - float(from);
-
         // Cada grão parte em um instante diferente: a forma se desfaz em vez de deslizar
         float start = aRand.x * 0.45;
-        float t = smoothstep(start, start + 0.55, local);
-        vec3 pos = mix(shape(kind(from)), shape(kind(from + 1)), t);
+        float t = smoothstep(start, start + 0.55, uLocal);
+        vec3 pos = mix(fit(aFrom, uBoxFrom), fit(aTo, uBoxTo), t);
 
         // Na passagem o grão vira poeira e faz um arco
         float travel = sin(t * 3.14159);
@@ -93,7 +66,7 @@ const VERTEX = /* glsl */ `
         float depth = 6.0 - pos.z;
 
         gl_Position = vec4(pos.xy * uLens, 0.0, depth);
-        gl_PointSize = uSize * mix(grain(kind(from)), grain(kind(from + 1)), t) * (0.9 + aRand.w * 0.25) * (6.0 / depth);
+        gl_PointSize = uSize * mix(uGrain.x, uGrain.y, t) * (0.9 + aRand.w * 0.25) * (6.0 / depth);
 
         // Só os grãos coloridos da porta guardam cor própria; os outros usam a tinta da fase
         vColor = mix(uInk, pow(aGold.rgb, vec3(0.4545)), uGoldMix * step(0.001, length(aGold.rgb)));
@@ -123,14 +96,14 @@ const sampleShapes = (count) => {
     const baseUrl = new URL('../', import.meta.url).href;
     return new Promise((resolve, reject) => {
         const fallback = async () => {
-            const { sampleAllShapes } = await import('./ink-sampler.js?v=19');
+            const { sampleAllShapes } = await import('./ink-sampler.js?v=20');
             resolve(await sampleAllShapes(baseUrl, count));
         };
         try {
-            const worker = new Worker(new URL('./ink-worker.js?v=19', import.meta.url), { type: 'module' });
+            const worker = new Worker(new URL('./ink-worker.js?v=20', import.meta.url), { type: 'module' });
             worker.addEventListener('message', ({ data }) => {
                 worker.terminate();
-                if (data.shapes) resolve(data.shapes);
+                if (data.shapes) resolve(data);
                 else fallback().catch(reject);
             });
             worker.addEventListener('error', () => {
@@ -144,7 +117,7 @@ const sampleShapes = (count) => {
     });
 };
 
-const buildProgram = (gl) => {
+const startProgram = (gl) => {
     const program = gl.createProgram();
     [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]].forEach(([type, source]) => {
         const shader = gl.createShader(type);
@@ -153,9 +126,6 @@ const buildProgram = (gl) => {
         gl.attachShader(program, shader);
     });
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
-        throw new Error(gl.getProgramInfoLog(program) || 'shader');
-    }
     return program;
 };
 
@@ -164,25 +134,13 @@ export const createInkJourney = async (canvas, { count, slots = [] }) => {
     const gl = canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('sem WebGL');
 
-    const [dk, door, path, mirror, ruins] = await sampleShapes(count);
-    const dust = new Int16Array(count * 4);
-    const rand = new Uint16Array(count * 4);
-    for (let i = 0; i < count * 4; i += 4) {
-        dust[i] = (Math.random() - 0.5) * 2 * 32767;
-        dust[i + 1] = (Math.random() - 0.5) * 1.6 * 32767;
-        dust[i + 2] = ((Math.random() - 0.5) * 0.75 - 0.125) * 32767;
-        for (let k = 0; k < 4; k++) rand[i + k] = Math.random() * 65535;
-    }
-    const attributes = {
-        aDk: dk.positions,
-        aDoor: door.positions,
-        aPath: path.positions,
-        aMirror: mirror.positions,
-        aRuins: ruins.positions,
-        aDust: dust,
-        aGold: door.colors,
-        aRand: rand
-    };
+    checkCard(gl);
+    // A placa monta o programa enquanto as estampas são lidas fora da página
+    const first = startProgram(gl);
+    const [{ shapes, dust, rand }] = await Promise.all([sampleShapes(count), linked(gl, first)]);
+    // 0 é o DK, 1 a 4 as estampas, 5 a poeira
+    const fields = [...shapes.map(shape => shape.positions), dust];
+    const gold = shapes[1].colors;
 
     const uniforms = {
         uProgress: { value: 0 },
@@ -198,34 +156,46 @@ export const createInkJourney = async (canvas, { count, slots = [] }) => {
     const tilt = { x: 0, y: 0, toX: 0, toY: 0 };
 
     let locations = {};
+    let buffers = [];
+    let places = [];
+    let bound = -1;
     let size = 2;
     let aspect = 1;
     let still = 1;
     let visibleCount = count;
     let sizeBoost = 1;
-    let maxDpr = 2;
-    let slowFrames = 0;
-    let sampledFrames = 0;
+    let maxDpr = strength() === 1 ? 1.5 : 2;
     let active = true;
     const covers = new Set();
     let dirty = true;
     const drawn = new Float32Array(12).fill(NaN);
     const current = new Float32Array(12);
 
+    const fill = (data) => {
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        return buffer;
+    };
+    const point = (place, buffer, type) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.vertexAttribPointer(place, 4, type, true, 0, 0);
+    };
+
     // Também roda de novo quando o celular devolve a placa de vídeo depois de trocar de aplicativo
-    const setup = () => {
-        const program = buildProgram(gl);
+    const setup = (program = startProgram(gl)) => {
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
+            throw new Error(gl.getProgramInfoLog(program) || 'shader');
+        }
         gl.useProgram(program);
-        Object.entries(attributes).forEach(([name, data]) => {
-            const location = gl.getAttribLocation(program, name);
-            const type = data instanceof Int16Array ? gl.SHORT : data instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_BYTE;
-            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-            gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-            gl.enableVertexAttribArray(location);
-            gl.vertexAttribPointer(location, 4, type, true, 0, 0);
-        });
+        buffers = fields.map(fill);
+        places = ['aFrom', 'aTo', 'aGold', 'aRand'].map(name => gl.getAttribLocation(program, name));
+        places.forEach(place => gl.enableVertexAttribArray(place));
+        point(places[2], fill(gold), gl.UNSIGNED_BYTE);
+        point(places[3], fill(rand), gl.UNSIGNED_SHORT);
+        bound = -1;
         locations = {};
-        ['uProgress', 'uOrder', 'uTime', 'uBox', 'uSize', 'uGrain', 'uGoldMix', 'uOpacity', 'uInk', 'uPointer', 'uPointerForce', 'uTilt', 'uLens']
+        ['uLocal', 'uTime', 'uBoxFrom', 'uBoxTo', 'uSize', 'uGrain', 'uGoldMix', 'uOpacity', 'uInk', 'uPointer', 'uPointerForce', 'uTilt', 'uLens']
             .forEach(name => { locations[name] = gl.getUniformLocation(program, name); });
         gl.enable(gl.BLEND);
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -268,7 +238,7 @@ export const createInkJourney = async (canvas, { count, slots = [] }) => {
         dirty = true;
     };
 
-    setup();
+    setup(first);
     resize();
 
     window.addEventListener('pointermove', (event) => {
@@ -288,24 +258,33 @@ export const createInkJourney = async (canvas, { count, slots = [] }) => {
     }
 
     canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
-    canvas.addEventListener('webglcontextrestored', setup);
+    canvas.addEventListener('webglcontextrestored', () => setup());
 
     // Aparelho sofrendo: primeiro menos resolução, depois menos grãos, em vez de travar
-    const adapt = (delta) => {
-        sampledFrames++;
-        if (delta > 0.03) slowFrames++;
-        if (sampledFrames < 60) return;
-        if (slowFrames > 30) {
-            if (maxDpr > 1.5 && window.devicePixelRatio > 1.5) {
-                maxDpr = 1.5;
-            } else if (visibleCount > count * 0.3) {
-                visibleCount = Math.floor(visibleCount * 0.72);
-                sizeBoost *= 1.12;
-            }
-            resize();
-        }
-        sampledFrames = 0;
-        slowFrames = 0;
+    const watch = createWatch(() => {
+        if (maxDpr > 1.5 && window.devicePixelRatio > 1.5) maxDpr = 1.5;
+        else if (visibleCount > count * 0.45) {
+            visibleCount = Math.floor(visibleCount * 0.72);
+            sizeBoost *= 1.12;
+        } else if (maxDpr > 1 && window.devicePixelRatio > 1) maxDpr = 1;
+        else return;
+        weaken();
+        resize();
+    });
+
+    // Troca o par de formas da passagem
+    const box = new Float32Array(4);
+    const bind = (step) => {
+        [step, step + 1].forEach((at, i) => {
+            const kind = order[Math.min(at, 5)];
+            if (bound !== step) point(places[i], buffers[kind], gl.SHORT);
+            // A poeira não tem caixa: cobre a tela toda
+            if (kind === 5) box.set([0, 0, 4, 4]);
+            else box.set([boxes[kind * 3], boxes[kind * 3 + 1], boxes[kind * 3 + 2], 1]);
+            gl.uniform4fv(i ? locations.uBoxTo : locations.uBoxFrom, box);
+        });
+        gl.uniform2f(locations.uGrain, grains[order[Math.min(step, 5)]], grains[order[Math.min(step + 1, 5)]]);
+        bound = step;
     };
 
     return {
@@ -343,20 +322,17 @@ export const createInkJourney = async (canvas, { count, slots = [] }) => {
                 Math.round(tilt.x * 5000), Math.round(tilt.y * 5000), travelling ? seconds : 0
             ]);
             if (!dirty && current.every((value, i) => value === drawn[i])) {
-                sampledFrames = 0;
-                slowFrames = 0;
+                watch.reset();
                 return;
             }
             drawn.set(current);
             dirty = false;
-            adapt(delta);
+            watch.frame(delta);
 
-            gl.uniform1f(locations.uProgress, progress);
+            bind(Math.floor(progress));
+            gl.uniform1f(locations.uLocal, progress - Math.floor(progress));
             gl.uniform1f(locations.uTime, seconds);
-            gl.uniform1fv(locations.uOrder, order);
-            gl.uniform3fv(locations.uBox, boxes);
             gl.uniform1f(locations.uSize, size);
-            gl.uniform1fv(locations.uGrain, grains);
             gl.uniform1f(locations.uGoldMix, uniforms.uGoldMix.value);
             gl.uniform1f(locations.uOpacity, uniforms.uOpacity.value);
             gl.uniform3fv(locations.uInk, ink);

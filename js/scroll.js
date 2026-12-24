@@ -3,6 +3,8 @@
 // Rolagem suave no mouse, títulos que inclinam com a velocidade e entrada da
 // grade. No toque o navegador já rola bem sozinho, então nada disso é baixado.
 // =========================================
+import './forca.js?v=1';
+
 export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hasMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
@@ -11,7 +13,7 @@ const panelScrolls = new Map();
 
 if (!reducedMotion && hasMouse) {
     try {
-        const { default: Lenis } = await import('https://cdn.jsdelivr.net/npm/lenis@1.3.4/dist/lenis.mjs');
+        const { default: Lenis } = await import('./lib/lenis.js');
         const feel = { lerp: 0.11, wheelMultiplier: 1 };
         lenis = new Lenis(feel);
         // Sacola e painéis deslizam igual à página. O conteúdo deles muda toda hora,
@@ -95,7 +97,7 @@ if (footer && !window.matchMedia('(forced-colors: active)').matches) {
         if (!entry.isIntersecting) return;
         near.disconnect();
         try {
-            const { createCloth } = await import('./cloth.js?v=6');
+            const { createCloth } = await import('./cloth.js?v=7');
             await createCloth(footer, {
                 still: reducedMotion, last: true, velocity: () => lenis?.velocity || 0, room: () => 34,
                 title: footer.querySelector('.footer-wordmark'), sign: footer.querySelector('.footer-sign'), text: footer.querySelector('.footer-columns')

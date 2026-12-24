@@ -3,7 +3,8 @@
 // script.js cuida da loja e funciona sozinho. Este módulo só acrescenta
 // movimento: se uma biblioteca não carregar, a compra continua intacta.
 // =========================================
-import { lenis, reducedMotion } from './scroll.js?v=25';
+import { strength } from './forca.js?v=1';
+import { lenis, reducedMotion } from './scroll.js?v=26';
 
 const { gsap, ScrollTrigger } = window;
 const root = document.documentElement;
@@ -148,11 +149,9 @@ const startJourney = async () => {
     const connection = navigator.connection;
     if (connection && (connection.saveData || /(^|-)2g|3g/.test(connection.effectiveType || ''))) return;
 
-    const coarse = (navigator.hardwareConcurrency || 4) <= 4;
-    const lowMemory = (navigator.deviceMemory || 8) <= 2;
     // Celular deitado tem tela larga, mas continua sendo celular: conta pelo aparelho, não pela janela
     const phone = window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
-    const count = isDesktop && !phone ? (coarse ? 140000 : 260000) : (lowMemory ? 45000 : 90000);
+    const count = isDesktop && !phone ? [90000, 140000, 260000][strength() - 1] : [45000, 70000, 90000][strength() - 1];
 
     let journey;
     try {
@@ -166,7 +165,7 @@ const startJourney = async () => {
                 shape: Number(chapter.dataset.shape)
             }))
         ].filter(item => item.slot && item.frame);
-        const { createInkJourney } = await import('./ink-journey.js?v=21');
+        const { createInkJourney } = await import('./ink-journey.js?v=22');
         journey = await createInkJourney(canvas, { count, slots });
     } catch {
         // Sem WebGL: cada capítulo mantém a estampa como imagem
@@ -279,7 +278,7 @@ const startCloth = () => {
         if (!entry.isIntersecting) return;
         near.disconnect();
         try {
-            const { createCloth } = await import('./cloth.js?v=6');
+            const { createCloth } = await import('./cloth.js?v=7');
             await createCloth(section, { still: reducedMotion, velocity: () => lenis?.velocity || 0, room: freeSpace });
         } catch {
             // Sem WebGL 2 a frase continua em texto, sobre a poeira
