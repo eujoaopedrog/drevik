@@ -111,7 +111,7 @@ document.body.insertAdjacentHTML('beforeend', `
             <ul class="cart-trust">
                 <li>Sem cadastro</li>
                 <li>Até ${MAX_INSTALLMENTS}x sem juros</li>
-                <li><a href="ajuda.html#trocas">Trocas e devoluções</a></li>
+                <li><a href="trocas.html">Trocas e devoluções</a></li>
             </ul>
         </div>
     </dialog>
@@ -1746,6 +1746,7 @@ if (productLayout) {
                 ${sizeDiagramHTML(SIZE_GUIDE[product.category].widthLineY)}
                 ${sizeTableHTML(product)}
                 <p class="size-guide-tip">Na dúvida, estenda uma camiseta sua em uma superfície plana, meça e compare com a tabela.</p>
+                <a class="size-guide-ask" href="medidas.html#${product.category}">Comparar com uma camiseta minha</a>
                 <a class="size-guide-ask" href="${whatsappUrl(sizeQuestion)}" target="_blank" rel="noopener">Ainda em dúvida? Pergunte no WhatsApp</a>
             `;
             $('#size-guide-open').addEventListener('click', () => openPanel($('#size-panel')));
@@ -2030,15 +2031,21 @@ const helpIndex = $('.help-index');
 if (helpIndex) {
     const links = [...$$('.help-index a')];
     const topics = links.map(link => document.getElementById(link.hash.slice(1)));
+    // O assunto tocado continua marcado até a pessoa rolar por conta própria
+    let picked = -1;
     const follow = () => {
-        const line = window.innerHeight * 0.4;
+        const line = window.innerHeight * 0.3;
         const atEnd = window.scrollY + window.innerHeight >= topics.at(-1).offsetTop + topics.at(-1).offsetHeight;
-        const current = atEnd ? topics.length - 1 : Math.max(0, topics.findLastIndex(topic => topic.getBoundingClientRect().top <= line));
+        const current = picked >= 0 ? picked : atEnd ? topics.length - 1 : Math.max(0, topics.findLastIndex(topic => topic.getBoundingClientRect().top <= line));
         links.forEach((link, i) => {
             if (i === current) link.setAttribute('aria-current', 'true');
             else link.removeAttribute('aria-current');
         });
     };
+    links.forEach((link, i) => link.addEventListener('click', () => { picked = i; follow(); }));
+    ['wheel', 'touchmove', 'keydown'].forEach(type => window.addEventListener(type, (event) => {
+        if (event.key !== 'Enter') picked = -1;
+    }, { passive: true }));
     window.addEventListener('scroll', follow, { passive: true });
     follow();
 }

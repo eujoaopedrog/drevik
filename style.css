@@ -5225,3 +5225,483 @@ body[data-stage="dark"] .panel-photo {
     }
 
 }
+
+/* Páginas de cada dúvida: medidas, frete, trocas e privacidade */
+.help-go {
+    margin-top: 0.5rem;
+}
+
+.help-lead {
+    max-width: 30em;
+    margin: calc(clamp(2rem, 5vw, 5rem) * -0.6) 0 clamp(2rem, 4vw, 4rem);
+    font-size: clamp(1.15rem, 1.7vw, 1.75rem);
+    line-height: 1.35;
+}
+
+.help-more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.75rem;
+    margin-top: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.help-more a {
+    padding: 0.6rem 0;
+    text-underline-offset: 4px;
+}
+
+.help-notes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem clamp(1.5rem, 4vw, 4rem);
+    margin: clamp(3rem, 6vw, 6rem) 0;
+}
+
+.help-notes h2 {
+    margin-bottom: 0.35rem;
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.help-notes a {
+    text-underline-offset: 3px;
+}
+
+/* Palavra comprida: cabe inteira no celular */
+.privacy-page .help-title {
+    font-size: clamp(2.4rem, 11vw, 12rem);
+}
+
+/* Medidas: a camiseta em escala, com a da pessoa costurada por cima */
+.fit {
+    display: grid;
+    grid-template: "tee pick" auto "tee mine" 1fr / minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 2rem clamp(2rem, 5vw, 6rem);
+}
+
+.fit-pick {
+    grid-area: pick;
+    display: grid;
+    gap: 1.25rem;
+}
+
+.fit-tee {
+    grid-area: tee;
+}
+
+.fit-mine {
+    grid-area: mine;
+}
+
+.fit fieldset,
+.ship fieldset {
+    min-width: 0;
+    border: 0;
+}
+
+.fit legend,
+.ship legend {
+    margin-bottom: 0.5rem;
+}
+
+.fit-models {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.75rem;
+}
+
+.fit-models label {
+    position: relative;
+    cursor: pointer;
+}
+
+.fit-models input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.fit-models span {
+    display: block;
+    padding: 0.35rem 0;
+    border-bottom: 2px dashed transparent;
+    font-size: clamp(1.35rem, 2vw, 2rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    opacity: 0.55;
+    transition: opacity 0.2s ease, border-color 0.2s ease;
+}
+
+.fit-models input:checked + span {
+    border-color: var(--luz);
+    opacity: 1;
+}
+
+.fit-models input:focus-visible + span {
+    outline: 2px solid var(--luz);
+    outline-offset: 3px;
+}
+
+.fit-svg {
+    display: block;
+    width: 100%;
+    max-height: max(400px, 58svh);
+}
+
+.fit-body {
+    fill: var(--osso);
+}
+
+.fit-neck {
+    fill: #bdb8ad;
+}
+
+.fit-seam {
+    fill: none;
+    stroke: var(--preto);
+    stroke-width: 0.22;
+    stroke-dasharray: 1.1 0.6;
+    opacity: 0.55;
+}
+
+.fit-size {
+    fill: var(--preto);
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.045em;
+}
+
+.fit-line {
+    fill: none;
+    stroke: var(--preto);
+    stroke-width: 0.3;
+}
+
+.fit-line.is-out {
+    stroke: var(--fg);
+}
+
+.fit-number {
+    fill: var(--preto);
+    font-size: 4.1px;
+    font-weight: 500;
+}
+
+.fit-number.is-out {
+    fill: var(--fg);
+}
+
+.fit-yours,
+.fit-yours-back {
+    fill: none;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.fit-yours-back {
+    stroke: var(--preto);
+    stroke-width: 1.5;
+}
+
+.fit-yours {
+    stroke: var(--luz);
+    stroke-width: 0.8;
+    stroke-dasharray: 2.4 1.5;
+}
+
+.fit-mine h2 {
+    font-size: clamp(1.35rem, 2vw, 2rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+}
+
+.fit-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    margin: 1.25rem 0 0.75rem;
+}
+
+.fit-fields span {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+}
+
+.fit-fields .cep-input {
+    min-height: 56px;
+    font-size: 1.9rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.fit-answer {
+    margin-top: 1.25rem;
+    font-size: clamp(1.15rem, 1.5vw, 1.45rem);
+    line-height: 1.4;
+}
+
+.fit-answer strong {
+    display: block;
+    font-size: 1.25em;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+}
+
+.fit-answer:empty {
+    display: none;
+}
+
+.fit-all {
+    margin: clamp(3.5rem, 7vw, 7rem) 0;
+}
+
+.fit-all .size-table {
+    font-size: 1.05rem;
+}
+
+.fit-all .size-table th,
+.fit-all .size-table td {
+    height: 56px;
+}
+
+.fit-all .size-table tbody th {
+    padding-left: 0.75rem;
+    font-size: 1rem;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.fit-pieces {
+    margin-top: 1.5rem;
+}
+
+.fit-pieces a {
+    text-underline-offset: 3px;
+}
+
+/* Frete: o CEP ocupa a página, em cima de uma costura */
+.ship-cep {
+    display: block;
+    width: 100%;
+    padding: 0.05em 0 0.1em;
+    border: 0;
+    border-bottom: 3px dashed rgba(232, 177, 74, 0.5);
+    border-radius: 0;
+    background: none;
+    color: var(--fg);
+    font-size: clamp(3.2rem, 14.5vw, 15rem);
+    font-variant-numeric: tabular-nums;
+    outline: 0;
+    transition: border-color 0.2s ease;
+}
+
+.ship-cep:focus {
+    border-color: var(--luz);
+}
+
+.ship-cep::placeholder {
+    color: var(--fg);
+    opacity: 0.18;
+}
+
+.ship-place {
+    min-height: 1.5em;
+    margin: 0.9rem 0 1.5rem;
+    font-size: clamp(1.05rem, 1.4vw, 1.35rem);
+}
+
+.ship-pieces legend {
+    float: left;
+    margin: 0;
+    padding: 0.8rem 1.5rem 0 0;
+}
+
+.ship-result {
+    min-height: 6.5rem;
+    margin-top: 1.5rem;
+}
+
+.ship-way {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    font-size: clamp(1.5rem, 3.4vw, 3.4rem);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+}
+
+.ship-way + .ship-way {
+    border-top: 1px solid rgba(236, 232, 223, 0.2);
+}
+
+.ship-way small {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 1rem;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+.ship-way strong {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ship-tip button {
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Trocas: a linha é costurada até o dia de hoje */
+.swap-when {
+    display: grid;
+    gap: 0.25rem;
+    max-width: 18rem;
+}
+
+.swap-when .cep-input {
+    min-height: 56px;
+    color-scheme: dark;
+    font-size: 1.5rem;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.thread {
+    --sewn: 0;
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 2fr auto;
+    margin: clamp(2.5rem, 5vw, 4.5rem) 0 clamp(4rem, 8vw, 8rem);
+    padding-top: 2rem;
+    list-style: none;
+}
+
+.thread::before,
+.thread::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    background: repeating-linear-gradient(90deg, var(--luz) 0 16px, transparent 16px 26px);
+}
+
+.thread::before {
+    opacity: 0.3;
+}
+
+.thread::after {
+    clip-path: inset(0 calc(100% - var(--sewn) * 1%) 0 0);
+    transition: clip-path 0.9s var(--ease-out);
+}
+
+.thread li {
+    position: relative;
+    padding-right: 1rem;
+}
+
+.thread li::before {
+    content: '';
+    position: absolute;
+    top: calc(-2rem - 8px);
+    left: 0;
+    width: 4px;
+    height: 20px;
+    background: var(--luz);
+}
+
+.thread strong {
+    display: block;
+    font-size: clamp(1.6rem, 3.6vw, 3.8rem);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+}
+
+.thread span {
+    display: block;
+    margin-top: 0.4rem;
+    max-width: 16rem;
+}
+
+.swap-cases {
+    display: grid;
+    gap: clamp(3rem, 6vw, 6rem);
+    margin-bottom: clamp(3.5rem, 7vw, 7rem);
+}
+
+.swap-cases section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 1rem clamp(2rem, 5vw, 6rem);
+    align-items: start;
+}
+
+.swap-cases .help-topic {
+    margin: 0;
+    font-size: clamp(2.1rem, 4.2vw, 5rem);
+}
+
+@media (max-width: 768px) {
+    .fit {
+        grid-template: "pick" auto "tee" auto "mine" auto / minmax(0, 1fr);
+        gap: 1.5rem;
+    }
+
+    .fit-svg {
+        width: calc(100% + 1.5rem);
+        margin: 0 -0.75rem;
+    }
+
+    .help-notes,
+    .swap-cases section {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fit-all .size-table tbody th {
+        padding-left: 0.5rem;
+        font-size: 0.9rem;
+    }
+
+    .privacy-page .help-title {
+        font-size: 12vw;
+    }
+
+    .ship-cep {
+        font-size: 17vw;
+    }
+
+    /* A linha desce pela lateral */
+    .thread {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2.25rem;
+        padding: 0 0 0 1.75rem;
+    }
+
+    .thread::before,
+    .thread::after {
+        width: 4px;
+        height: 100%;
+        background: repeating-linear-gradient(var(--luz) 0 14px, transparent 14px 23px);
+    }
+
+    .thread::after {
+        clip-path: inset(0 0 calc(100% - var(--sewn) * 1%) 0);
+    }
+
+    .thread li::before {
+        top: 0.85rem;
+        left: calc(-1.75rem - 8px);
+        width: 20px;
+        height: 4px;
+    }
+}
